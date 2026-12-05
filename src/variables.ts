@@ -18,13 +18,18 @@ export function toVariableKey(name: string): string {
 	return /^\d/.test(key) ? `_${key}` : key;
 }
 
-export function createStatVariables(stats: Record<string, number>): StatVariables {
+/** `displayNames` (e.g. template stat names) restore the original casing when stats keys are normalized. */
+export function createStatVariables(
+	stats: Record<string, number>,
+	displayNames: string[] = []
+): StatVariables {
+	const names = new Map(displayNames.map((name) => [toVariableKey(name), name]));
 	const data: Record<string, number> = {};
 	const labels: Record<string, string> = {};
 	for (const [name, value] of Object.entries(stats)) {
 		const key = toVariableKey(name);
 		data[key] = value;
-		labels[key] = name;
+		labels[key] = names.get(key) ?? name;
 	}
 	return { data, labels };
 }
