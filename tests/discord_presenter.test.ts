@@ -39,8 +39,8 @@ describe("DiscordPresenter", () => {
 		expect(core.roll("3#1d20")!.rolls).toHaveLength(3);
 	});
 
-	it("reads natural dice from single-die pools", () => {
-		const roll = core.roll("1d20+2d6")!.rolls![0];
-		expect(core.naturalDice(roll)).toHaveLength(1);
+	it("reads natural dice from kept dice only", () => {
+		expect(core.naturalDice(core.roll("1d20+2d6")!.rolls![0])).toHaveLength(3);
+		expect(core.naturalDice(core.roll("2d20kh1")!.rolls![0])).toHaveLength(1);
 	});
 });

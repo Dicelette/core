@@ -30,11 +30,11 @@ const FAILED_SIGN: Record<string, string> = {
 	"==": "!=",
 };
 
-/** Single-die pools: what the bot treats as natural dice for criticals. */
+/** Kept dice faces, used for natural criticals: dice dropped by `kh`/`dl` don't count. */
 export function naturalDice(roll: Roll<unknown, "sync" | "async">): number[] {
-	return collectPools(roll.result)
-		.filter((pool) => pool.rolls.length === 1)
-		.map((pool) => pool.rolls[0].value);
+	return collectPools(roll.result).flatMap((pool) =>
+		pool.rolls.filter((die) => die.useInTotal).map((die) => die.value)
+	);
 }
 
 /** Discord markdown for one roll line: `` `notation` ⟶ `details` = `total` ``. */
