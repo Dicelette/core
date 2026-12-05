@@ -1,3 +1,4 @@
+import type { Roll } from "@dice-roller/rpg-dice-roller";
 export interface Resultat {
 	/** Original dice throw. */
 	dice: string;
@@ -13,6 +14,10 @@ export interface Resultat {
 	total?: number;
 	pityLogs?: number;
 	trivial?: boolean;
+	/** Structured rolls (standard and bulk), to render with a presenter instead of parsing `result`. */
+	rolls?: readonly Roll<unknown, "sync" | "async">[];
+	/** Stat names of the variables used by `rolls`, for presenters. */
+	labels?: Record<string, string>;
 }
 
 export interface Compare {

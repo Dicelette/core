@@ -111,6 +111,8 @@ export function handleBulkRolls(
 		compare: compare ? compare : undefined,
 		modifier: modificator,
 		total: roller.history.total,
+		rolls: roller.history.rolls,
+		labels: variables?.labels,
 	};
 }
 
@@ -259,5 +261,7 @@ function handleBulkRollsWithComparison(
 		modifier: modificator,
 		total: finalTotal,
 		trivial: trivialComparisonDetected ? true : undefined,
+		rolls: roller.history.rolls,
+		labels: variables?.labels,
 	};
 }

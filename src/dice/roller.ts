@@ -8,19 +8,24 @@ import type { Engine } from "random-js";
 import { DEFAULT_ENGINE } from "../engine";
 import { labelStatVariables, type StatVariables } from "../variables";
 
+type AnyRoll = Roll<unknown, "sync" | "async">;
+
 /** Text output parsed downstream by the bot: keeps v5 critical markers, drops `{}` and `sa`/`sd`.
  * Variables show their original stat name in the notation and their value in the result. */
 export class DicelettePresenter extends presenters.TextPresenter {
-	constructor(private readonly labels: Record<string, string> = {}) {
+	constructor(protected readonly labels: Record<string, string> = {}) {
 		super({ flagSymbols: { "critical-success": "**", "critical-failure": "__" } });
 	}
 
-	protected override roll(roll: Roll<unknown, "sync" | "async">): string {
-		const notation = labelStatVariables(
+	protected notation(roll: AnyRoll): string {
+		return labelStatVariables(
 			roll.notation.replaceAll(/[{}]/g, "").replaceAll(/([\d)])s[ad]/gi, "$1"),
 			this.labels
 		);
-		return `${notation}: ${this.visit(roll.result)} = ${this.formatNumber(roll.total)}`;
+	}
+
+	protected override roll(roll: AnyRoll): string {
+		return `${this.notation(roll)}: ${this.visit(roll.result)} = ${this.formatNumber(roll.total)}`;
 	}
 
 	protected override reference(result: results.ReferenceResult): string {
@@ -45,25 +50,30 @@ export function createRoller(
 	});
 }
 
-/** Values of every die rolled, in notation order. */
-export function collectDieValues(result: results.ExpressionResult): number[] {
+/** Every dice pool of a result, in notation order. */
+export function collectPools(result: results.ExpressionResult): results.PoolResult[] {
 	switch (result.type) {
 		case "pool":
-			return result.rolls.map((die) => die.value);
+			return [result];
 		case "group":
-			return result.members.flatMap((member) => collectDieValues(member.result));
+			return result.members.flatMap((member) => collectPools(member.result));
 		case "binary":
 		case "comparison":
-			return [...collectDieValues(result.left), ...collectDieValues(result.right)];
+			return [...collectPools(result.left), ...collectPools(result.right)];
 		case "unary":
-			return collectDieValues(result.operand);
+			return collectPools(result.operand);
 		case "paren":
-			return collectDieValues(result.inner);
+			return collectPools(result.inner);
 		case "function":
-			return result.args.flatMap(collectDieValues);
+			return result.args.flatMap(collectPools);
 		case "conditional":
-			return collectDieValues(result.selectedResult);
+			return collectPools(result.selectedResult);
 		default:
 			return [];
 	}
+}
+
+/** Values of every die rolled, in notation order. */
+export function collectDieValues(result: results.ExpressionResult): number[] {
+	return collectPools(result).flatMap((pool) => pool.rolls.map((die) => die.value));
 }

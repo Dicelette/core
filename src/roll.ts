@@ -167,6 +167,9 @@ export function roll(
 			total: successes,
 			pityLogs: rerollCount > 0 ? rerollCount : undefined,
 			trivial: compare?.trivial ? true : undefined,
+			rolls: [diceRoll],
+			labels: variables?.labels,
+			labels: variables?.labels,
 		};
 	}
 
@@ -179,6 +182,8 @@ export function roll(
 		total: diceRoll.total,
 		pityLogs: rerollCount > 0 ? rerollCount : undefined,
 		trivial: compare?.trivial ? true : undefined,
+		rolls: [diceRoll],
+		labels: variables?.labels,
 	};
 }
 

@@ -1,4 +1,13 @@
+export type { Roll } from "@dice-roller/rpg-dice-roller";
 export * from "./custom_formula";
+export {
+	collectDieValues,
+	createRoller,
+	DicelettePresenter,
+	DiscordPresenter,
+	type DiscordPresenterOptions,
+	naturalDice,
+} from "./dice";
 export * from "./engine";
 export * from "./errors";
 export * from "./interfaces";

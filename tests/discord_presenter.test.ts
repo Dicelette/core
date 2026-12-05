@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import * as core from "../src";
+
+describe("DiscordPresenter", () => {
+	it("renders a simple roll line", () => {
+		const res = core.roll("1d20+3");
+		const roll = res!.rolls![0];
+		expect(roll.present(new core.DiscordPresenter())).toBe(
+			`\`1d20+3\` ⟶ \`[${roll.total - 3}]+3\` = \` [${roll.total}] \``
+		);
+	});
+
+	it("renders comparisons with a verdict", () => {
+		const res = core.roll("1d20+3>=10");
+		const roll = res!.rolls![0];
+		const text = roll.present(
+			new core.DiscordPresenter({
+				compare: res!.compare,
+				verdict: (_roll, success) => (success ? "**Succès**" : "**Échec**"),
+			})
+		);
+		const success = roll.total >= 10;
+		expect(text).toBe(
+			`${success ? "**Succès**" : "**Échec**"} — \`1d20+3\` ⟶ \`[${roll.total - 3}]+3\` = \`[${roll.total}] ${success ? "⩾" : "⩽"} 10\``
+		);
+	});
+
+	it("shows stat names and escapes target markers", () => {
+		const variables = core.createStatVariables({ Dextérité: 4 });
+		const res = core.roll("3d6+$dex", undefined, false, undefined, undefined, variables);
+		expect(res!.rolls![0].present(new core.DiscordPresenter(variables))).toMatch(
+			/^`3d6\+Dextérité` ⟶ `\[\d, \d, \d\]\+4` = ` \[\d+\] `$/
+		);
+		const pool = core.roll("4d6>=4")!.rolls![0];
+		expect(pool.present(new core.DiscordPresenter())).not.toContain("*");
+	});
+
+	it("exposes every bulk roll", () => {
+		expect(core.roll("3#1d20")!.rolls).toHaveLength(3);
+	});
+
+	it("reads natural dice from single-die pools", () => {
+		const roll = core.roll("1d20+2d6")!.rolls![0];
+		expect(core.naturalDice(roll)).toHaveLength(1);
+	});
+});
