@@ -7,6 +7,7 @@ export {
 	DiscordPresenter,
 	type DiscordPresenterOptions,
 	mainResult,
+	matchComparison,
 	naturalDice,
 	resolvedNotation,
 	rolledTotal,

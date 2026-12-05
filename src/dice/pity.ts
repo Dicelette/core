@@ -1,10 +1,10 @@
-import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
 import { DiceTypeError } from "../errors";
 import type { Compare, Resultat } from "../interfaces";
 import { roll } from "../roll";
 import type { StatVariables } from "../variables";
 import { canComparisonSucceed } from "./compare";
+import { matchComparison } from "./signs";
 
 /** Handles the pity system: rerolls the dice on failure, up to a max count. */
 export function handlePitySystem(
@@ -22,7 +22,7 @@ export function handlePitySystem(
 		return { rerollCount: 0 };
 	}
 
-	let isFail = evaluate(`${diceRoll.total}${compare.sign}${compare.value}`);
+	let isFail = matchComparison(compare.sign, diceRoll.total, compare.value);
 	if (isFail) {
 		return { rerollCount: 0 };
 	}
@@ -39,7 +39,7 @@ export function handlePitySystem(
 		}
 		rerollCount++;
 		if (res && res.total !== undefined) {
-			isFail = evaluate(`${res.total}${compare.sign}${compare.value}`);
+			isFail = matchComparison(compare.sign, res.total, compare.value);
 		}
 	}
 
