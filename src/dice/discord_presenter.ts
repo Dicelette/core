@@ -1,4 +1,4 @@
-import type { Roll } from "@dice-roller/rpg-dice-roller";
+import { ast, type Roll } from "@dice-roller/rpg-dice-roller";
 import type { Compare } from "../interfaces";
 import { collectPools, DicelettePresenter } from "./roller";
 import { matchComparison } from "./signs";
@@ -38,6 +38,35 @@ export function naturalDice(roll: AnyRoll): number[] {
 	);
 }
 
+/** Notation with dynamic quantities and sides resolved (`1d(10+5)` → `1d15`), or undefined if none. */
+export function resolvedNotation(roll: AnyRoll): string | undefined {
+	const dynamic = new Map(
+		collectPools(roll.result)
+			.filter(
+				(pool) =>
+					pool.qty.type !== "number" || pool.dieArgs.some((arg) => arg.type !== "number")
+			)
+			.map((pool) => [pool.node, pool])
+	);
+	if (!dynamic.size) return undefined;
+	const resolve = (node: unknown): unknown => {
+		if (Array.isArray(node)) return node.map(resolve);
+		if (!node || typeof node !== "object") return node;
+		const pool = dynamic.get(node as ast.PoolNode);
+		if (pool) {
+			const num = (value: number) => ({ type: "number", value });
+			return {
+				...pool.node,
+				qty: num(pool.qty.value),
+				die: { ...pool.node.die, args: pool.dieArgs.map((arg) => num(arg.value)) },
+			};
+		}
+		return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, resolve(v)]));
+	};
+	const notation = ast.nodeToNotation(resolve(roll.expression) as ast.ExpressionNode);
+	return notation.replaceAll(/(^|[^\w)])d(\d)/g, "$11d$2");
+}
+
 /** Discord markdown for one roll line: `` `notation` ⟶ `details` = `total` ``. */
 export class DiscordPresenter extends DicelettePresenter {
 	readonly #compare?: Compare;
@@ -56,7 +85,9 @@ export class DiscordPresenter extends DicelettePresenter {
 		const success = compare
 			? matchComparison(compare.sign, roll.total, compare.value)
 			: undefined;
-		const line = `${code(this.notation(roll))} ⟶ ${code(this.visit(roll.result))} = `;
+		const resolved = resolvedNotation(roll);
+		const notation = `${code(this.notation(roll))}${resolved ? ` | ${code(resolved)}` : ""}`;
+		const line = `${notation} ⟶ ${code(this.visit(roll.result))} = `;
 		const result = `${line}${this.#total?.(roll) ?? this.total(roll.total, success)}`;
 		const verdict = this.#verdict?.(roll, success);
 		return verdict ? `${verdict} — ${result}` : result;

@@ -43,4 +43,22 @@ describe("DiscordPresenter", () => {
 		expect(core.naturalDice(core.roll("1d20+2d6")!.rolls![0])).toHaveLength(3);
 		expect(core.naturalDice(core.roll("2d20kh1")!.rolls![0])).toHaveLength(1);
 	});
+
+	it("resolves dynamic dice", () => {
+		const roll = core.roll("1d(10+5)+2")!.rolls![0];
+		expect(core.resolvedNotation(roll)).toBe("1d15+2");
+		expect(roll.present(new core.DiscordPresenter())).toMatch(
+			/^`1d\(10\+5\)\+2` \| `1d15\+2` ⟶/
+		);
+		const qty = core.roll(
+			"($force)d6",
+			undefined,
+			false,
+			undefined,
+			undefined,
+			core.createStatVariables({ Force: 3 })
+		)!.rolls![0];
+		expect(core.resolvedNotation(qty)).toBe("3d6");
+		expect(core.resolvedNotation(core.roll("2d6")!.rolls![0])).toBeUndefined();
+	});
 });

@@ -7,6 +7,7 @@ export {
 	DiscordPresenter,
 	type DiscordPresenterOptions,
 	naturalDice,
+	resolvedNotation,
 } from "./dice";
 export * from "./engine";
 export * from "./errors";
