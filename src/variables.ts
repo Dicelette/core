@@ -1,8 +1,10 @@
 import "uniformize";
 import {
+	FORMULA_BLOCK,
 	MIN_THRESHOLD_MATCH,
 	REMOVER_PATTERN,
 	SIGN_REGEX_SPACE,
+	VARIABLE_PATTERN,
 } from "./interfaces/constant";
 import { findBestStatMatch } from "./similarities/similarity";
 
@@ -53,17 +55,15 @@ export function resolveStatVariables(
 	return { dice: resolved, found: [...found] };
 }
 
-const variablePattern = () => /\$([a-zA-Z_][a-zA-Z0-9_]*)/g;
-
 /** Replaces resolved `$key` variables by their original stat name, for display. */
 export function labelStatVariables(text: string, labels: Record<string, string>): string {
-	return text.replace(variablePattern(), (match, key: string) => labels[key] ?? match);
+	return text.replace(VARIABLE_PATTERN, (match, key: string) => labels[key] ?? match);
 }
 
 /** Replaces resolved `$key` variables by their value, for places the library can't read them. */
 export function inlineStatVariables(text: string, variables?: StatVariables): string {
 	if (!variables) return text;
-	return text.replace(variablePattern(), (match, key: string) =>
+	return text.replace(VARIABLE_PATTERN, (match, key: string) =>
 		key in variables.data ? variables.data[key].toString() : match
 	);
 }
@@ -82,7 +82,7 @@ export function inlineComparisons(dice: string, variables?: StatVariables): stri
 /** Resolves `$stat` references, then inlines them where the library can't evaluate variables. */
 export function bindStatVariables(dice: string, variables: StatVariables): string {
 	const { dice: resolved } = resolveStatVariables(dice, variables);
-	const withFormulas = resolved.replace(/\{\{.+?\}\}/g, (block) =>
+	const withFormulas = resolved.replace(FORMULA_BLOCK, (block) =>
 		inlineStatVariables(block, variables)
 	);
 	return inlineComparisons(withFormulas, variables);

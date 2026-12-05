@@ -1,5 +1,6 @@
 import { ast, type Roll } from "@dice-roller/rpg-dice-roller";
 import type { Compare } from "../interfaces";
+import { DISPLAY_SIGN, FAILED_SIGN, NOTATION_PATTERN } from "../interfaces/constant";
 import { collectPools, DicelettePresenter, mainResult, rolledTotal } from "./roller";
 import { matchComparison } from "./signs";
 
@@ -14,22 +15,6 @@ export interface DiscordPresenterOptions {
 	/** Replaces the text after ` = ` (e.g. chained oppositions built by the bot). */
 	total?: (roll: AnyRoll) => string;
 }
-
-const DISPLAY_SIGN: Record<string, string> = {
-	">=": "⩾",
-	"<=": "⩽",
-	"!=": "≠",
-	"==": "=",
-};
-const FAILED_SIGN: Record<string, string> = {
-	"<": ">",
-	">": "<",
-	">=": "⩽",
-	"<=": "⩾",
-	"=": "!=",
-	"!=": "==",
-	"==": "!=",
-};
 
 /** Kept dice faces, used for natural criticals: dice dropped by `kh`/`dl` don't count. */
 export function naturalDice(roll: AnyRoll): number[] {
@@ -66,7 +51,7 @@ export function resolvedNotation(roll: AnyRoll): string | undefined {
 	const expression =
 		roll.expression.type === "comparison" ? roll.expression.left : roll.expression;
 	const notation = ast.nodeToNotation(resolve(expression) as ast.ExpressionNode);
-	return notation.replaceAll(/(^|[^\w)])d(\d)/g, "$11d$2");
+	return notation.replaceAll(NOTATION_PATTERN.IMPLICIT_SINGLE_DIE, "$11d$2");
 }
 
 /** The main comparison as evaluated by the library (`1d20+3 >= 12`). */

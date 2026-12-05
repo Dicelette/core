@@ -1,5 +1,6 @@
 import { evaluate } from "mathjs";
 import { FormulaError } from "../errors";
+import { FORMULA_BLOCK } from "../interfaces/constant";
 import { roll } from "../roll";
 import { bindStatVariables, type StatVariables } from "../variables";
 import { findBestStatMatch } from "./similarity";
@@ -146,21 +147,17 @@ function rollDiceInFormula(formulae: string): string {
 
 /** Evaluates `{{formula}}` blocks in the dice string and replaces them with their result. */
 export function replaceFormulaInDice(dice: string) {
-	const formula = /(?<formula>\{{2}(.+?)}{2})/gim;
-	// biome-ignore lint/suspicious/noImplicitAnyLet: needed for regex loop
-	let match;
+	const formula = new RegExp(FORMULA_BLOCK);
+	let match: RegExpExecArray | null;
 	let modifiedDice = dice;
 	// biome-ignore lint/suspicious/noAssignInExpressions: best way to regex in a loop
 	while ((match = formula.exec(dice)) !== null) {
-		if (match.groups?.formula) {
-			const formulae = match.groups.formula.replaceAll("{{", "").replaceAll("}}", "");
-			try {
-				const formulaeWithRolls = rollDiceInFormula(formulae);
-				const result = evaluate(formulaeWithRolls);
-				modifiedDice = modifiedDice.replace(match.groups.formula, result.toString());
-			} catch (error) {
-				throw new FormulaError(match.groups.formula, "replaceFormulasInDice", error);
-			}
+		const [block, formulae] = match;
+		try {
+			const result = evaluate(rollDiceInFormula(formulae));
+			modifiedDice = modifiedDice.replace(block, result.toString());
+		} catch (error) {
+			throw new FormulaError(block, "replaceFormulasInDice", error);
 		}
 	}
 

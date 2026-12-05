@@ -23,3 +23,37 @@ export const REMOVER_PATTERN = {
 	STAT_MATCHER: /\(?\$([\p{L}\p{M}_.][\p{L}\p{M}0-9_.]*)\)?/giu,
 } as const;
 export const DETECT_CRITICAL_ALL = /(\{\*?c[fs]:)((?:[<>=]|!=)+)(.+?)\}$/i;
+
+/** Variable standing for the main roll in shared segments (`&`). */
+export const SHARED_VARIABLE = "_shared";
+/** Library variable reference: `$key`. */
+export const VARIABLE_PATTERN = /\$([a-zA-Z_][a-zA-Z0-9_]*)/g;
+/** `{{formula}}` block, evaluated before rolling. */
+export const FORMULA_BLOCK = /\{\{(.+?)\}\}/g;
+/** `{2d3>=4}` and target-success groups: counted dice, not a compared total. */
+export const TARGET_SUCCESS =
+	/((\{[^}]*,[^}]*\}|([><=!]+\d+f))([><=]|!=)+\d+\}?)|\{[^}]*(([><=]|!=)+)[^}]*\}/;
+
+export const NOTATION_PATTERN = {
+	CURLY_BRACES: /[{}]/g,
+	IMPLICIT_SINGLE_DIE: /(^|[^\w)])d(\d)/g,
+	SORT_SUFFIX: /([\d)])s[ad]/gi,
+} as const;
+
+/** Displayed sign of a successful comparison. */
+export const DISPLAY_SIGN: Record<string, string> = {
+	">=": "⩾",
+	"<=": "⩽",
+	"!=": "≠",
+	"==": "=",
+};
+/** Displayed sign of a failed comparison. */
+export const FAILED_SIGN: Record<string, string> = {
+	"<": ">",
+	">": "<",
+	">=": "⩽",
+	"<=": "⩾",
+	"=": "!=",
+	"!=": "==",
+	"==": "!=",
+};

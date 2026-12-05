@@ -29,7 +29,6 @@ import {
 	replaceUnwantedText,
 	resolvedNotation,
 	rolledTotal,
-	SHARED_VARIABLE,
 	setSortOrder,
 	sortSharedResults,
 } from "./dice";
@@ -45,7 +44,7 @@ import {
 	SortOrder,
 	SYMBOL_DICE,
 } from "./interfaces";
-import { COMMENT_REGEX } from "./interfaces/constant";
+import { COMMENT_REGEX, SHARED_VARIABLE } from "./interfaces/constant";
 import { isNumber, splitDiceComment } from "./utils";
 import { bindStatVariables, inlineStatVariables, type StatVariables } from "./variables";
 

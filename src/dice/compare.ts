@@ -7,6 +7,7 @@ import {
 	SIGN_REGEX,
 	SIGN_REGEX_SPACE,
 } from "../interfaces";
+import { TARGET_SUCCESS } from "../interfaces/constant";
 import { roll } from "../roll";
 import { isNumber } from "../utils";
 
@@ -76,9 +77,6 @@ export function rollCompare(
  * Extracts a comparison from the dice string. `{...}` groups use "target success" counting
  * (e.g. `{2d3>=4}` counts qualifying dice) instead of comparing the total.
  */
-const TARGET_SUCCESS =
-	/((\{[^}]*,[^}]*\}|([><=!]+\d+f))([><=]|!=)+\d+\}?)|\{[^}]*(([><=]|!=)+)[^}]*\}/;
-
 /** Splits the main comparison (`1d20+3>=45+40`) without rolling it; undefined for target-success counting. */
 export function extractComparison(
 	dice: string,
@@ -100,36 +98,18 @@ export function getCompare(
 	engine: Engine | null = DEFAULT_ENGINE,
 	pity?: boolean
 ): { dice: string; compare: ComparedValue | undefined } {
-	if (TARGET_SUCCESS.test(dice)) return { dice, compare: undefined };
-	dice = dice.replace(SIGN_REGEX_SPACE, "");
-	let compare: ComparedValue;
-	// compareRegex[1] = sign (e.g. ">="), compareRegex[2] = compared value/expression
-	const calc = compareRegex[2];
-	const sign = calc.match(/[+-/*^]/)?.[0];
-	const compareSign = compareRegex[0].match(SIGN_REGEX)?.[0];
-
-	if (sign) {
-		const toCalc = calc.replace(SIGN_REGEX, "").replace(/\s/g, "").replace(/;(.*)/, "");
-		const rCompare = rollCompare(toCalc, engine, pity);
-		const total = evaluate(rCompare.value.toString());
-		dice = dice.replace(SIGN_REGEX_SPACE, `${compareSign}${total}`);
-		compare = {
-			sign: compareSign as "<" | ">" | ">=" | "<=" | "=" | "!=" | "==",
-			value: total,
-			originalDice: rCompare.dice,
-			rollValue: rCompare.diceResult,
-		};
-	} else {
-		const rcompare = rollCompare(calc, engine, pity);
-		compare = {
-			sign: compareSign as "<" | ">" | ">=" | "<=" | "=" | "!=" | "==",
-			value: rcompare.value,
-			originalDice: rcompare.dice,
-			rollValue: rcompare.diceResult,
-		};
-	}
-
-	return { dice, compare };
+	const comparison = extractComparison(dice, compareRegex);
+	if (!comparison) return { dice, compare: undefined };
+	const { sign, expression } = comparison;
+	const rolled = rollCompare(expression, engine, pity);
+	const isFormula = /[+-/*^]/.test(expression);
+	const compare: ComparedValue = {
+		sign,
+		value: isFormula ? evaluate(rolled.value.toString()) : rolled.value,
+		originalDice: rolled.dice,
+		rollValue: rolled.diceResult,
+	};
+	return { dice: comparison.dice, compare };
 }
 
 /** Checks whether a comparison can succeed at least once given the roll bounds. */

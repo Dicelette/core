@@ -6,12 +6,10 @@ import {
 } from "@dice-roller/rpg-dice-roller";
 import type { Engine } from "random-js";
 import { DEFAULT_ENGINE } from "../engine";
+import { NOTATION_PATTERN, SHARED_VARIABLE } from "../interfaces/constant";
 import { labelStatVariables, type StatVariables } from "../variables";
 
 type AnyRoll = Roll<unknown, "sync" | "async">;
-
-/** Variable standing for the main roll in shared segments (`&`). */
-export const SHARED_VARIABLE = "_shared";
 
 /** Text output parsed downstream by the bot: keeps v5 critical markers, drops `{}` and `sa`/`sd`.
  * Variables show their original stat name in the notation and their value in the result. */
@@ -25,7 +23,9 @@ export class DicelettePresenter extends presenters.TextPresenter {
 		if (roll.result.type === "comparison")
 			notation = notation.slice(0, notation.lastIndexOf(` ${roll.result.node.op} `));
 		return labelStatVariables(
-			notation.replaceAll(/[{}]/g, "").replaceAll(/([\d)])s[ad]/gi, "$1"),
+			notation
+				.replaceAll(NOTATION_PATTERN.CURLY_BRACES, "")
+				.replaceAll(NOTATION_PATTERN.SORT_SUFFIX, "$1"),
 			this.labels
 		);
 	}
