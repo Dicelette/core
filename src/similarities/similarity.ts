@@ -94,9 +94,15 @@ export function findBestRecord(
 	);
 }
 
-export function replaceUnknown(dice: string, replacer: string) {
+/** `known` holds already-resolved variables (`$key`) that must be left in place. */
+export function replaceUnknown(
+	dice: string,
+	replacer: string,
+	known?: Record<string, number>
+) {
 	return dice
-		.replace(REMOVER_PATTERN.STAT_MATCHER, (match) => {
+		.replace(REMOVER_PATTERN.STAT_MATCHER, (match, name: string) => {
+			if (known && name in known) return match;
 			const hasOpen = match.startsWith("(");
 			const hasClose = match.endsWith(")");
 			if (hasOpen && hasClose) return replacer;
@@ -108,25 +114,18 @@ export function replaceUnknown(dice: string, replacer: string) {
 		.replaceAll("-0", "");
 }
 
-/**
- * Stateless copy of `STAT_MATCHER`: testing the shared global instance would advance its
- * `lastIndex` and cause the next roll's `matchAll` to silently skip a leading `$stat`.
- */
-const STAT_MATCHER_TEST = new RegExp(REMOVER_PATTERN.STAT_MATCHER.source, "iu");
-
-export function verifyStatMatcherPattern(dice: string, replaceUnknow?: string) {
-	if (STAT_MATCHER_TEST.test(dice)) {
-		if (replaceUnknow)
-			// Remove all unresolved stat references
-			return replaceUnknown(dice, replaceUnknow);
-
-		// Collect the stat names that weren't resolved, for the error message
-		const matched = dice.matchAll(new RegExp(REMOVER_PATTERN.STAT_MATCHER));
-		const stats = matched
-			? Array.from(matched, (m) => m?.[0])
-					.map((s) => `\`${s}\``)
-					.join(", ")
-			: "unknown";
+export function verifyStatMatcherPattern(
+	dice: string,
+	replaceUnknow?: string,
+	known?: Record<string, number>
+) {
+	const unknown = Array.from(
+		dice.matchAll(new RegExp(REMOVER_PATTERN.STAT_MATCHER.source, "giu")),
+		(m) => m
+	).filter((m) => !(known && m[1] in known));
+	if (unknown.length) {
+		if (replaceUnknow) return replaceUnknown(dice, replaceUnknow, known);
+		const stats = unknown.map((m) => `\`${m[0]}\``).join(", ");
 		throw new DiceTypeError(stats, "unknown_stats");
 	}
 	return dice.replaceAll("+0", "").replaceAll("-0", "");

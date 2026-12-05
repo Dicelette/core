@@ -83,4 +83,16 @@ describe("stat variables", () => {
 		expect(res?.result.split("; ")).toHaveLength(3);
 		expect(res?.result).toContain("+3 =");
 	});
+
+	it("ignores resolved variables when verifying unknown stats", () => {
+		expect(core.verifyStatMatcherPattern("1d20+$force", undefined, variables.data)).toBe(
+			"1d20+$force"
+		);
+		expect(() =>
+			core.verifyStatMatcherPattern("1d20+$zzz", undefined, variables.data)
+		).toThrow();
+		expect(core.verifyStatMatcherPattern("1d20+$force+$zzz", "0", variables.data)).toBe(
+			"1d20+$force"
+		);
+	});
 });
