@@ -28,8 +28,8 @@ export const DETECT_CRITICAL_ALL = /(\{\*?c[fs]:)((?:[<>=]|!=)+)(.+?)\}$/i;
 export const SHARED_VARIABLE = "_shared";
 /** Library variable reference: `$key`. */
 export const VARIABLE_PATTERN = /\$([a-zA-Z_][a-zA-Z0-9_]*)/g;
-/** `{{formula}}` block, evaluated before rolling. */
-export const FORMULA_BLOCK = /\{\{(.+?)\}\}/g;
+/** `{{formula}}` block, evaluated before rolling; allows one level of nested braces (`{cs:…}`). */
+export const FORMULA_BLOCK = /\{\{((?:[^{}]|\{[^{}]*\})*)\}\}/g;
 /** `{2d3>=4}` and target-success groups: counted dice, not a compared total. */
 export const TARGET_SUCCESS =
 	/((\{[^}]*,[^}]*\}|([><=!]+\d+f))([><=]|!=)+\d+\}?)|\{[^}]*(([><=]|!=)+)[^}]*\}/;
