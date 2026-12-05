@@ -20,6 +20,7 @@ import {
 	isTrivialComparison,
 	matchComparison,
 	normalizeExplodingSuccess,
+	notationLabels,
 	prepareDice,
 	replaceText,
 	replaceUnwantedText,
@@ -186,7 +187,7 @@ function rollDice(
 			pityLogs: rerollCount > 0 ? rerollCount : undefined,
 			trivial: compare?.trivial ? true : undefined,
 			rolls: [diceRoll],
-			labels: variables?.labels,
+			labels: notationLabels(variables),
 		};
 	}
 
@@ -200,7 +201,7 @@ function rollDice(
 		pityLogs: rerollCount > 0 ? rerollCount : undefined,
 		trivial: compare?.trivial ? true : undefined,
 		rolls: [diceRoll],
-		labels: variables?.labels,
+		labels: notationLabels(variables),
 	};
 }
 

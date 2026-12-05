@@ -27,9 +27,9 @@ describe("stat variables", () => {
 		);
 	});
 
-	it("rolls with variables and shows the original names", () => {
+	it("rolls with variables and shows values in the notation", () => {
 		const res = core.roll("1d20+$dex", undefined, false, undefined, undefined, variables);
-		expect(res?.result).toMatch(/^1d20\+Dextérité: \[\d+\]\+4 = \d+$/);
+		expect(res?.result).toMatch(/^1d20\+4: \[\d+\]\+4 = \d+$/);
 		expect(res?.total).toBeGreaterThanOrEqual(5);
 		expect(res?.total).toBeLessThanOrEqual(24);
 	});
@@ -44,7 +44,7 @@ describe("stat variables", () => {
 			variables
 		);
 		expect(res?.compare?.value).toBe(12);
-		expect(res?.result).toMatch(/^1d20\+Force: \[\d+\]\+3 = \d+$/);
+		expect(res?.result).toMatch(/^1d20\+3: \[\d+\]\+3 = \d+$/);
 	});
 
 	it("handles variables as quantity", () => {
@@ -56,7 +56,7 @@ describe("stat variables", () => {
 			undefined,
 			variables
 		);
-		expect(res?.result).toMatch(/^\(Force\)d6: \[\d, \d, \d\] = \d+$/);
+		expect(res?.result).toMatch(/^\(3\)d6: \[\d, \d, \d\] = \d+$/);
 	});
 
 	it("inlines variables in shared rolls", () => {
@@ -111,6 +111,6 @@ describe("stat variables", () => {
 			undefined,
 			variables
 		);
-		expect(result?.result).toMatch(/^1d20\+Force: \[\d+\]\+3 = \d+$/);
+		expect(result?.result).toMatch(/^1d20\+3: \[\d+\]\+3 = \d+$/);
 	});
 });

@@ -43,13 +43,26 @@ export class DicelettePresenter extends presenters.TextPresenter {
 
 const presenter = new DicelettePresenter();
 
+/** Stats are shown by value in the notation (`1d20+40`); only the shared roll keeps its label. */
+export function notationLabels(
+	variables?: StatVariables
+): Record<string, string> | undefined {
+	if (!variables) return undefined;
+	const labels = Object.fromEntries(
+		Object.entries(variables.data).map(([key, value]) => [key, value.toString()])
+	);
+	const shared = variables.labels[SHARED_VARIABLE];
+	if (shared) labels[SHARED_VARIABLE] = shared;
+	return labels;
+}
+
 export function createRoller(
 	engine: Engine | null = DEFAULT_ENGINE,
 	variables?: StatVariables
 ) {
 	return new Roller({
 		engine: engine ?? DEFAULT_ENGINE,
-		presenter: variables ? new DicelettePresenter(variables.labels) : presenter,
+		presenter: variables ? new DicelettePresenter(notationLabels(variables)) : presenter,
 		data: variables?.data,
 	});
 }

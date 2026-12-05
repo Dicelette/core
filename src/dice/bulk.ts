@@ -18,7 +18,7 @@ import {
 	setSortOrder,
 } from "./extract";
 import { replaceUnwantedText } from "./replace";
-import { createRoller } from "./roller";
+import { createRoller, notationLabels } from "./roller";
 import { matchComparison } from "./signs";
 
 /** Handles bulk rolls (`N#dice`). */
@@ -112,7 +112,7 @@ export function handleBulkRolls(
 		modifier: modificator,
 		total: roller.history.total,
 		rolls: roller.history.rolls,
-		labels: variables?.labels,
+		labels: notationLabels(variables),
 	};
 }
 
@@ -262,6 +262,6 @@ function handleBulkRollsWithComparison(
 		total: finalTotal,
 		trivial: trivialComparisonDetected ? true : undefined,
 		rolls: roller.history.rolls,
-		labels: variables?.labels,
+		labels: notationLabels(variables),
 	};
 }
