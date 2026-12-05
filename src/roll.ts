@@ -44,10 +44,24 @@ import { COMMENT_REGEX } from "./interfaces/constant";
 import { splitDiceComment } from "./utils";
 import { bindStatVariables, inlineStatVariables, type StatVariables } from "./variables";
 
-/** Parses and rolls a dice string, handling shared rolls, bulk rolls, pity, and comparisons. */
+/** Parses and rolls a dice string, handling shared rolls, bulk rolls, pity, and comparisons.
+ * With `variables`, `dice` keeps plain values (safe to roll again) while `rolls` show the stat names. */
 export function roll(
 	dice: string,
 	engine: Engine | null = DEFAULT_ENGINE,
+	pity?: boolean,
+	sort?: SortOrder,
+	comment?: string,
+	variables?: StatVariables
+): Resultat | undefined {
+	const result = rollDice(dice, engine, pity, sort, comment, variables);
+	if (result && variables) result.dice = inlineStatVariables(result.dice, variables);
+	return result;
+}
+
+function rollDice(
+	dice: string,
+	engine: Engine | null,
 	pity?: boolean,
 	sort?: SortOrder,
 	comment?: string,
