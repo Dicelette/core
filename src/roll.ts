@@ -169,7 +169,6 @@ export function roll(
 			trivial: compare?.trivial ? true : undefined,
 			rolls: [diceRoll],
 			labels: variables?.labels,
-			labels: variables?.labels,
 		};
 	}
 
