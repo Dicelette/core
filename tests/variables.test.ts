@@ -95,4 +95,22 @@ describe("stat variables", () => {
 			"1d20+$force"
 		);
 	});
+
+	it("generates variables from template formulas", () => {
+		expect(
+			core.generateStatsVariables("1d20+force+1dforce>={{sagesse*2}}", variables)
+		).toBe("1d20+$force+1d3>=24");
+		expect(core.generateStatsVariables("1d20+$+$force", variables, 0.6, "5")).toBe(
+			"1d20+5+$force"
+		);
+		const result = core.roll(
+			"1d20+$force",
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			variables
+		);
+		expect(result?.result).toMatch(/^1d20\+Force: \[\d+\]\+3 = \d+$/);
+	});
 });

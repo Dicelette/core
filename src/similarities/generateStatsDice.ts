@@ -1,6 +1,7 @@
 import { evaluate } from "mathjs";
 import { FormulaError } from "../errors";
 import { roll } from "../roll";
+import { bindStatVariables, type StatVariables } from "../variables";
 import { findBestStatMatch } from "./similarity";
 
 /** Handles tokens like `1dstat`/`dstat`; returns the replacement (e.g. `1d6`) or null. */
@@ -20,20 +21,20 @@ function handleDiceAfterD(
 	return null;
 }
 
-/** Replaces a stat-name token with its value, or returns it unchanged if no match. */
+/** Replaces a stat-name token through `replace`, or returns it unchanged if no match. */
 function handleSimpleToken(
 	tokenStd: string,
 	token: string,
 	normalizedStats: Map<string, [string, number]>,
-	minThreshold: number
+	minThreshold: number,
+	replace: StatReplacer
 ): string {
 	const bestMatch = findBestStatMatch(tokenStd, normalizedStats, minThreshold);
-	if (bestMatch) {
-		const [, value] = bestMatch;
-		return value.toString();
-	}
+	if (bestMatch) return replace(...bestMatch);
 	return token;
 }
+
+type StatReplacer = (name: string, value: number) => string;
 
 /** Replaces stat names in the dice string with their values, then evaluates any `{{formula}}`. */
 export function generateStatsDice(
@@ -41,6 +42,36 @@ export function generateStatsDice(
 	stats?: Record<string, number>,
 	minThreshold = 0.6,
 	dollarValue?: string
+) {
+	let dice = replaceStatTokens(originalDice, stats, minThreshold, (_, value) =>
+		value.toString()
+	);
+	if (dollarValue) dice = dice.replaceAll("$", dollarValue);
+	return replaceFormulaInDice(dice);
+}
+
+/** Same as `generateStatsDice`, but stats become library `$key` variables (inlined where the library can't read them). */
+export function generateStatsVariables(
+	originalDice: string,
+	variables: StatVariables,
+	minThreshold = 0.6,
+	dollarValue?: string
+) {
+	let dice = replaceStatTokens(
+		originalDice,
+		variables.data,
+		minThreshold,
+		(key) => `$${key}`
+	);
+	if (dollarValue) dice = dice.replaceAll(/\$(?![\p{L}\p{N}_])/gu, dollarValue);
+	return replaceFormulaInDice(bindStatVariables(dice, variables));
+}
+
+function replaceStatTokens(
+	originalDice: string,
+	stats: Record<string, number> | undefined,
+	minThreshold: number,
+	replace: StatReplacer
 ) {
 	let dice = originalDice.standardize();
 	if (stats && Object.keys(stats).length > 0) {
@@ -81,15 +112,20 @@ export function generateStatsDice(
 					continue;
 				}
 
-				result += handleSimpleToken(tokenStd, token, normalizedStats, minThreshold);
+				result += handleSimpleToken(
+					tokenStd,
+					token,
+					normalizedStats,
+					minThreshold,
+					replace
+				);
 				lastIndex = tokenRegex.lastIndex;
 			}
 			result += outsideText.slice(lastIndex);
 		}
 		dice = result;
 	}
-	if (dollarValue) dice = dice.replaceAll("$", dollarValue);
-	return replaceFormulaInDice(dice);
+	return dice;
 }
 
 /** Rolls each unique dice notation (e.g. `1d6`) in a formula once, reusing the value for repeats. */
