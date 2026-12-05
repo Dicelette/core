@@ -1,7 +1,7 @@
 import type { Roll } from "@dice-roller/rpg-dice-roller";
 import { evaluate } from "mathjs";
 import type { Compare } from "../interfaces";
-import { collectDieValues } from "./roller";
+import { collectDieValues, mainResult } from "./roller";
 import { matchComparison } from "./signs";
 
 export type ExplodingSuccess = {
@@ -65,7 +65,7 @@ export function countExplodingSuccesses(
 	sign: Compare["sign"],
 	value: number
 ): number {
-	return collectDieValues(diceRoll.result).filter((current) =>
+	return collectDieValues(mainResult(diceRoll.result)).filter((current) =>
 		matchComparison(sign, current, value)
 	).length;
 }

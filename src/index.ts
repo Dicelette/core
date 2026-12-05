@@ -6,8 +6,10 @@ export {
 	DicelettePresenter,
 	DiscordPresenter,
 	type DiscordPresenterOptions,
+	mainResult,
 	naturalDice,
 	resolvedNotation,
+	rolledTotal,
 } from "./dice";
 export * from "./engine";
 export * from "./errors";

@@ -21,14 +21,22 @@ export class DicelettePresenter extends presenters.TextPresenter {
 	}
 
 	protected notation(roll: AnyRoll): string {
+		let notation = roll.notation;
+		if (roll.result.type === "comparison")
+			notation = notation.slice(0, notation.lastIndexOf(` ${roll.result.node.op} `));
 		return labelStatVariables(
-			roll.notation.replaceAll(/[{}]/g, "").replaceAll(/([\d)])s[ad]/gi, "$1"),
+			notation.replaceAll(/[{}]/g, "").replaceAll(/([\d)])s[ad]/gi, "$1"),
 			this.labels
 		);
 	}
 
 	protected override roll(roll: AnyRoll): string {
-		return `${this.notation(roll)}: ${this.visit(roll.result)} = ${this.formatNumber(roll.total)}`;
+		return `${this.notation(roll)}: ${this.visit(mainResult(roll.result))} = ${this.formatNumber(rolledTotal(roll))}`;
+	}
+
+	/** Renders one side of a comparison, e.g. the compared value `1d20: [5] = 5`. */
+	side(result: results.ExpressionResult, notation: string): string {
+		return `${notation}: ${this.visit(result)} = ${this.formatNumber(result.value)}`;
 	}
 
 	protected override reference(result: results.ReferenceResult): string {
@@ -65,6 +73,16 @@ export function createRoller(
 		presenter: variables ? new DicelettePresenter(notationLabels(variables)) : presenter,
 		data: variables?.data,
 	});
+}
+
+/** The rolled side of the main comparison (`1d20+3` in `1d20+3 >= 12`), or the whole result. */
+export function mainResult(result: results.ExpressionResult): results.ExpressionResult {
+	return result.type === "comparison" ? result.left : result;
+}
+
+/** Total of the rolled side: a comparison roll's own total is only 0 or 1. */
+export function rolledTotal(roll: AnyRoll): number {
+	return mainResult(roll.result).value;
 }
 
 /** Every dice pool of a result, in notation order. */

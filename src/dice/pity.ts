@@ -1,4 +1,3 @@
-import type { Roll } from "@dice-roller/rpg-dice-roller";
 import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
 import { DiceTypeError } from "../errors";
@@ -11,7 +10,7 @@ import { canComparisonSucceed } from "./compare";
 export function handlePitySystem(
 	dice: string,
 	compare: Compare,
-	diceRoll: Roll,
+	diceRoll: { total: number; maxTotal: number | null },
 	engine: Engine | null,
 	variables?: StatVariables
 ): { rerollCount: number; result?: Resultat } {

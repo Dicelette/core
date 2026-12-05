@@ -1,6 +1,6 @@
 import { ast, type Roll } from "@dice-roller/rpg-dice-roller";
 import type { Compare } from "../interfaces";
-import { collectPools, DicelettePresenter } from "./roller";
+import { collectPools, DicelettePresenter, mainResult, rolledTotal } from "./roller";
 import { matchComparison } from "./signs";
 
 type AnyRoll = Roll<unknown, "sync" | "async">;
@@ -33,7 +33,7 @@ const FAILED_SIGN: Record<string, string> = {
 
 /** Kept dice faces, used for natural criticals: dice dropped by `kh`/`dl` don't count. */
 export function naturalDice(roll: AnyRoll): number[] {
-	return collectPools(roll.result).flatMap((pool) =>
+	return collectPools(mainResult(roll.result)).flatMap((pool) =>
 		pool.rolls.filter((die) => die.useInTotal).map((die) => die.value)
 	);
 }
@@ -41,7 +41,7 @@ export function naturalDice(roll: AnyRoll): number[] {
 /** Notation with dynamic quantities and sides resolved (`1d(10+5)` → `1d15`), or undefined if none. */
 export function resolvedNotation(roll: AnyRoll): string | undefined {
 	const dynamic = new Map(
-		collectPools(roll.result)
+		collectPools(mainResult(roll.result))
 			.filter(
 				(pool) =>
 					pool.qty.type !== "number" || pool.dieArgs.some((arg) => arg.type !== "number")
@@ -63,8 +63,19 @@ export function resolvedNotation(roll: AnyRoll): string | undefined {
 		}
 		return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, resolve(v)]));
 	};
-	const notation = ast.nodeToNotation(resolve(roll.expression) as ast.ExpressionNode);
+	const expression =
+		roll.expression.type === "comparison" ? roll.expression.left : roll.expression;
+	const notation = ast.nodeToNotation(resolve(expression) as ast.ExpressionNode);
 	return notation.replaceAll(/(^|[^\w)])d(\d)/g, "$11d$2");
+}
+
+/** The main comparison as evaluated by the library (`1d20+3 >= 12`). */
+function treeCompare(roll: AnyRoll): Compare | undefined {
+	const result = roll.result;
+	if (result.type !== "comparison") return undefined;
+	const sign = result.node.op === "=" ? "==" : result.node.op;
+	if (sign === "<>") return { sign: "!=", value: result.right.value };
+	return { sign, value: result.right.value };
 }
 
 /** Discord markdown for one roll line: `` `notation` ⟶ `details` = `total` ``. */
@@ -81,20 +92,20 @@ export class DiscordPresenter extends DicelettePresenter {
 	}
 
 	protected override roll(roll: AnyRoll): string {
-		const compare = this.#compare;
+		const compare = this.#compare ?? treeCompare(roll);
+		const total = rolledTotal(roll);
 		const success = compare
-			? matchComparison(compare.sign, roll.total, compare.value)
+			? matchComparison(compare.sign, total, compare.value)
 			: undefined;
 		const resolved = resolvedNotation(roll);
 		const notation = `${code(this.notation(roll))}${resolved ? ` | ${code(resolved)}` : ""}`;
-		const line = `${notation} ⟶ ${code(this.visit(roll.result))} = `;
-		const result = `${line}${this.#total?.(roll) ?? this.total(roll.total, success)}`;
+		const line = `${notation} ⟶ ${code(this.visit(mainResult(roll.result)))} = `;
+		const result = `${line}${this.#total?.(roll) ?? this.total(total, success, compare)}`;
 		const verdict = this.#verdict?.(roll, success);
 		return verdict ? `${verdict} — ${result}` : result;
 	}
 
-	private total(total: number, success?: boolean): string {
-		const compare = this.#compare;
+	private total(total: number, success?: boolean, compare?: Compare): string {
 		if (!compare || success === undefined) return `\` [${total}] \``;
 		const sign = success
 			? (DISPLAY_SIGN[compare.sign] ?? compare.sign)

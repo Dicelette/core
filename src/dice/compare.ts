@@ -1,7 +1,12 @@
 import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
 import { DEFAULT_ENGINE } from "../engine";
-import { type ComparedValue, SIGN_REGEX, SIGN_REGEX_SPACE } from "../interfaces";
+import {
+	type Compare,
+	type ComparedValue,
+	SIGN_REGEX,
+	SIGN_REGEX_SPACE,
+} from "../interfaces";
 import { roll } from "../roll";
 import { isNumber } from "../utils";
 
@@ -71,18 +76,31 @@ export function rollCompare(
  * Extracts a comparison from the dice string. `{...}` groups use "target success" counting
  * (e.g. `{2d3>=4}` counts qualifying dice) instead of comparing the total.
  */
+const TARGET_SUCCESS =
+	/((\{[^}]*,[^}]*\}|([><=!]+\d+f))([><=]|!=)+\d+\}?)|\{[^}]*(([><=]|!=)+)[^}]*\}/;
+
+/** Splits the main comparison (`1d20+3>=45+40`) without rolling it; undefined for target-success counting. */
+export function extractComparison(
+	dice: string,
+	compareRegex: RegExpMatchArray
+): { dice: string; sign: Compare["sign"]; expression: string } | undefined {
+	if (TARGET_SUCCESS.test(dice)) return undefined;
+	const sign = compareRegex[0].match(SIGN_REGEX)?.[0] as Compare["sign"] | undefined;
+	if (!sign) return undefined;
+	const expression = compareRegex[2]
+		.replace(SIGN_REGEX, "")
+		.replace(/\s/g, "")
+		.replace(/;(.*)/, "");
+	return { dice: dice.replace(SIGN_REGEX_SPACE, ""), sign, expression };
+}
+
 export function getCompare(
 	dice: string,
 	compareRegex: RegExpMatchArray,
 	engine: Engine | null = DEFAULT_ENGINE,
 	pity?: boolean
 ): { dice: string; compare: ComparedValue | undefined } {
-	if (
-		dice.match(
-			/((\{[^}]*,[^}]*\}|([><=!]+\d+f))([><=]|!=)+\d+\}?)|\{[^}]*(([><=]|!=)+)[^}]*\}/
-		)
-	)
-		return { dice, compare: undefined };
+	if (TARGET_SUCCESS.test(dice)) return { dice, compare: undefined };
 	dice = dice.replace(SIGN_REGEX_SPACE, "");
 	let compare: ComparedValue;
 	// compareRegex[1] = sign (e.g. ">="), compareRegex[2] = compared value/expression

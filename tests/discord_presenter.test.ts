@@ -19,9 +19,24 @@ describe("DiscordPresenter", () => {
 				verdict: (_roll, success) => (success ? "**Succès**" : "**Échec**"),
 			})
 		);
-		const success = roll.total >= 10;
+		const total = res!.total!;
+		const success = total >= 10;
 		expect(text).toBe(
-			`${success ? "**Succès**" : "**Échec**"} — \`1d20+3\` ⟶ \`[${roll.total - 3}]+3\` = \`[${roll.total}] ${success ? "⩾" : "⩽"} 10\``
+			`${success ? "**Succès**" : "**Échec**"} — \`1d20+3\` ⟶ \`[${total - 3}]+3\` = \`[${total}] ${success ? "⩾" : "⩽"} 10\``
+		);
+		expect(roll.result.type).toBe("comparison");
+		expect(roll.total).toBe(success ? 1 : 0);
+	});
+
+	it("reads the comparison from the roll tree", () => {
+		const res = core.roll("1d20+3>=1d4+10");
+		const roll = res!.rolls![0];
+		const text = roll.present(new core.DiscordPresenter());
+		const total = res!.total!;
+		const success = total >= res!.compare!.value;
+		expect(res!.compare?.rollValue).toMatch(/^1d4\+10: \[\d\]\+10 = \d+$/);
+		expect(text).toBe(
+			`\`1d20+3\` ⟶ \`[${total - 3}]+3\` = \`[${total}] ${success ? "⩾" : "⩽"} ${res!.compare!.value}\``
 		);
 	});
 

@@ -3,10 +3,13 @@ import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
 
 import {
+	collectPools,
 	compareSignFormule,
 	countExplodingSuccesses,
 	createRoller,
+	DicelettePresenter,
 	type ExplodingSuccess,
+	extractComparison,
 	extractValuesFromOutput,
 	fixParenthesis,
 	formatComment,
@@ -25,6 +28,7 @@ import {
 	replaceText,
 	replaceUnwantedText,
 	resolvedNotation,
+	rolledTotal,
 	SHARED_VARIABLE,
 	setSortOrder,
 	sortSharedResults,
@@ -42,7 +46,7 @@ import {
 	SYMBOL_DICE,
 } from "./interfaces";
 import { COMMENT_REGEX } from "./interfaces/constant";
-import { splitDiceComment } from "./utils";
+import { isNumber, splitDiceComment } from "./utils";
 import { bindStatVariables, inlineStatVariables, type StatVariables } from "./variables";
 
 /** Parses and rolls a dice string, handling shared rolls, bulk rolls, pity, and comparisons.
@@ -90,11 +94,20 @@ function rollDice(
 
 	// Must extract compare before rolling; skip for curly bulk rolls
 	const compareRegex = processedDice.match(SIGN_REGEX_SPACE);
+	const isBulk = /\d+?#(.*)/.test(
+		prepared.isCurlyBulk ? prepared.bulkContent : processedDice
+	);
 	let compare: ComparedValue | undefined;
+	let comparison: ReturnType<typeof extractComparison>;
+	const withComparison = processedDice;
 	if (compareRegex && !prepared.isCurlyBulk) {
-		const compareResult = getCompare(processedDice, compareRegex, engine, pity);
-		processedDice = compareResult.dice;
-		compare = compareResult.compare;
+		comparison = isBulk ? undefined : extractComparison(processedDice, compareRegex);
+		if (comparison) processedDice = comparison.dice;
+		else {
+			const compareResult = getCompare(processedDice, compareRegex, engine, pity);
+			processedDice = compareResult.dice;
+			compare = compareResult.compare;
+		}
 	}
 
 	let finalDiceDisplay = prepared.diceDisplay;
@@ -102,8 +115,7 @@ function rollDice(
 		finalDiceDisplay = `{${prepared.diceDisplay}}`;
 	}
 
-	const bulkProcessContent = prepared.isCurlyBulk ? prepared.bulkContent : processedDice;
-	if (bulkProcessContent.match(/\d+?#(.*)/)) {
+	if (isBulk) {
 		return handleBulkRolls(
 			processedDice,
 			prepared.isCurlyBulk,
@@ -124,14 +136,26 @@ function rollDice(
 	const diceWithoutComment = setSortOrder(diceBase, sort);
 
 	let diceRoll: Roll;
-	try {
-		diceRoll = createRoller(engine, variables).roll(diceWithoutComment);
-	} catch (error) {
-		throw new DiceTypeError(diceWithoutComment, "roll", error);
+	let bounds: Roll | undefined;
+	const compared =
+		comparison && rollComparison(diceWithoutComment, comparison, engine, variables);
+	if (compared) {
+		diceRoll = compared.roll;
+		compare = compared.compare;
+	} else {
+		if (comparison && compareRegex)
+			compare = getCompare(withComparison, compareRegex, engine, pity).compare;
+		try {
+			diceRoll = createRoller(engine, variables).roll(diceWithoutComment);
+		} catch (error) {
+			throw new DiceTypeError(diceWithoutComment, "roll", error);
+		}
+		bounds = diceRoll;
 	}
 
 	if (compare && diceRoll) {
-		const trivial = isTrivialComparison(diceRoll.maxTotal, diceRoll.minTotal, compare);
+		bounds ??= createRoller(DEFAULT_ENGINE, variables).roll(diceWithoutComment);
+		const trivial = isTrivialComparison(bounds.maxTotal, bounds.minTotal, compare);
 		compare.trivial = trivial ? true : undefined;
 	}
 
@@ -141,7 +165,7 @@ function rollDice(
 		const pityData = handlePitySystem(
 			diceWithoutComment,
 			compare,
-			diceRoll,
+			{ total: rolledTotal(diceRoll), maxTotal: bounds?.maxTotal ?? null },
 			engine,
 			variables
 		);
@@ -197,12 +221,42 @@ function rollDice(
 		comment: resolvedComment,
 		compare: compare ? compare : undefined,
 		modifier: modificator,
-		total: diceRoll.total,
+		total: rolledTotal(diceRoll),
 		pityLogs: rerollCount > 0 ? rerollCount : undefined,
 		trivial: compare?.trivial ? true : undefined,
 		rolls: [diceRoll],
 		labels: notationLabels(variables),
 	};
+}
+
+/** Rolls `dice <sign> expression` as one library comparison; undefined when the library can't read it. */
+function rollComparison(
+	dice: string,
+	comparison: NonNullable<ReturnType<typeof extractComparison>>,
+	engine: Engine | null,
+	variables?: StatVariables
+): { roll: Roll; compare: ComparedValue } | undefined {
+	const { sign, expression } = comparison;
+	if (!expression) return undefined;
+	let comparisonRoll: Roll;
+	try {
+		comparisonRoll = createRoller(engine, variables).roll(
+			`${dice} ${sign === "==" ? "=" : sign} ${expression}`
+		);
+	} catch {
+		return undefined;
+	}
+	if (comparisonRoll.result.type !== "comparison") return undefined;
+	const right = comparisonRoll.result.right;
+	const compare: ComparedValue = { sign, value: right.value };
+	if (collectPools(right).length) {
+		compare.originalDice = expression;
+		compare.rollValue = new DicelettePresenter(notationLabels(variables)).side(
+			right,
+			expression
+		);
+	} else if (!isNumber(expression)) compare.rollValue = expression;
+	return { roll: comparisonRoll, compare };
 }
 
 function sharedRolls(
