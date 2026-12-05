@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getCompare } from "../src/dice/compare";
 import { SIGN_REGEX_SPACE } from "../src";
+import { getCompare } from "../src/dice/compare";
 
 function compareOf(dice: string) {
 	const compareRegex = dice.match(SIGN_REGEX_SPACE);

@@ -4,6 +4,7 @@ import { DiceTypeError } from "../errors";
 import type { Compare, ComparedValue, Resultat, SortOrder } from "../interfaces";
 import { MAX_BULK_DICE, SIGN_REGEX, SIGN_REGEX_SPACE } from "../interfaces/constant";
 import { isNumber, splitDiceComment } from "../utils";
+import { inlineStatVariables, type StatVariables } from "../variables";
 import { isTrivialComparison } from "./compare";
 import {
 	countExplodingSuccesses,
@@ -29,7 +30,8 @@ export function handleBulkRolls(
 	explodingSuccess: ExplodingSuccess | undefined,
 	diceDisplay: string,
 	engine: Engine | null,
-	sort?: SortOrder
+	sort?: SortOrder,
+	variables?: StatVariables
 ): Resultat {
 	const bulkProcessContent = isCurlyBulk ? bulkContent : dice;
 	const diceArray = bulkProcessContent.split("#");
@@ -84,11 +86,12 @@ export function handleBulkRolls(
 			curlyCompare,
 			compare,
 			engine,
-			sort
+			sort,
+			variables
 		);
 	}
 
-	const roller = createRoller(engine);
+	const roller = createRoller(engine, variables);
 
 	for (let i = 0; i < numberOfDice; i++) {
 		try {
@@ -99,7 +102,7 @@ export function handleBulkRolls(
 	}
 
 	const finalDice = isCurlyBulk ? `{${diceToRoll}}` : diceToRoll;
-	const modificator = getModifier(dice);
+	const modificator = getModifier(inlineStatVariables(dice, variables));
 
 	return {
 		dice: finalDice,
@@ -123,11 +126,12 @@ function handleBulkRollsWithComparison(
 	curlyCompare: Compare | undefined,
 	compare: ComparedValue | undefined,
 	engine: Engine | null,
-	sort: SortOrder | undefined
+	sort: SortOrder | undefined,
+	variables?: StatVariables
 ): Resultat {
 	const results: string[] = [];
 	let successCount = 0;
-	const roller = createRoller(engine);
+	const roller = createRoller(engine, variables);
 	let trivialComparisonDetected = false;
 
 	const formatOutput = (output: string, addStar: boolean) => {
@@ -245,7 +249,7 @@ function handleBulkRollsWithComparison(
 				).length
 		: successCount;
 
-	const modificator = getModifier(diceDisplay);
+	const modificator = getModifier(inlineStatVariables(diceDisplay, variables));
 
 	return {
 		dice: explodingSuccess ? diceDisplay : finalDice,

@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import * as core from "../src";
+
+const stats = { Force: 3, Sagesse: 12, Dextérité: 4, "Perception aiguë": 2 };
+const variables = core.createStatVariables(stats);
+
+describe("stat variables", () => {
+	it("builds library-safe keys", () => {
+		expect(variables.data).toEqual({
+			force: 3,
+			sagesse: 12,
+			dexterite: 4,
+			perception_aigue: 2,
+		});
+		expect(variables.labels.dexterite).toBe("Dextérité");
+	});
+
+	it("resolves fuzzy references", () => {
+		const { dice, found } = core.resolveStatVariables("1d20+$sag+$Dextérité", variables);
+		expect(dice).toBe("1d20+$sagesse+$dexterite");
+		expect(found).toEqual(["Sagesse", "Dextérité"]);
+	});
+
+	it("keeps unknown references", () => {
+		expect(core.resolveStatVariables("1d20+$zzzzzz", variables).dice).toBe(
+			"1d20+$zzzzzz"
+		);
+	});
+
+	it("rolls with variables and shows the original names", () => {
+		const res = core.roll("1d20+$dex", undefined, false, undefined, undefined, variables);
+		expect(res?.result).toMatch(/^1d20\+Dextérité: \[\d+\]\+4 = \d+$/);
+		expect(res?.total).toBeGreaterThanOrEqual(5);
+		expect(res?.total).toBeLessThanOrEqual(24);
+	});
+
+	it("inlines variables in comparisons", () => {
+		const res = core.roll(
+			"1d20+$force>=$sagesse",
+			undefined,
+			false,
+			undefined,
+			undefined,
+			variables
+		);
+		expect(res?.compare?.value).toBe(12);
+		expect(res?.result).toMatch(/^1d20\+Force: \[\d+\]\+3 = \d+$/);
+	});
+
+	it("handles variables as quantity", () => {
+		const res = core.roll(
+			"($force)d6",
+			undefined,
+			false,
+			undefined,
+			undefined,
+			variables
+		);
+		expect(res?.result).toMatch(/^\(Force\)d6: \[\d, \d, \d\] = \d+$/);
+	});
+
+	it("inlines variables in shared rolls", () => {
+		const res = core.roll(
+			"1d20+$force;&+$sag",
+			undefined,
+			false,
+			undefined,
+			undefined,
+			variables
+		);
+		expect(res?.result).not.toContain("$");
+	});
+
+	it("handles bulk rolls", () => {
+		const res = core.roll(
+			"3#1d20+$force",
+			undefined,
+			false,
+			undefined,
+			undefined,
+			variables
+		);
+		expect(res?.result.split("; ")).toHaveLength(3);
+		expect(res?.result).toContain("+3 =");
+	});
+});

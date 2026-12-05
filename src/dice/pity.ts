@@ -4,6 +4,7 @@ import type { Engine } from "random-js";
 import { DiceTypeError } from "../errors";
 import type { Compare, Resultat } from "../interfaces";
 import { roll } from "../roll";
+import type { StatVariables } from "../variables";
 import { canComparisonSucceed } from "./compare";
 
 /** Handles the pity system: rerolls the dice on failure, up to a max count. */
@@ -11,7 +12,8 @@ export function handlePitySystem(
 	dice: string,
 	compare: Compare,
 	diceRoll: Roll,
-	engine: Engine | null
+	engine: Engine | null,
+	variables?: StatVariables
 ): { rerollCount: number; result?: Resultat } {
 	const maxPossible = diceRoll.maxTotal;
 	const isComparisonPossible =
@@ -32,7 +34,7 @@ export function handlePitySystem(
 
 	while (!isFail && rerollCount < maxReroll) {
 		try {
-			res = roll(dice, engine, false);
+			res = roll(dice, engine, false, undefined, undefined, variables);
 		} catch (error) {
 			throw new DiceTypeError(dice, "roll", error);
 		}

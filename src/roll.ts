@@ -38,6 +38,7 @@ import {
 	SYMBOL_DICE,
 } from "./interfaces";
 import { splitDiceComment } from "./utils";
+import { bindStatVariables, inlineStatVariables, type StatVariables } from "./variables";
 
 /** Parses and rolls a dice string, handling shared rolls, bulk rolls, pity, and comparisons. */
 export function roll(
@@ -45,16 +46,17 @@ export function roll(
 	engine: Engine | null = DEFAULT_ENGINE,
 	pity?: boolean,
 	sort?: SortOrder,
-	comment?: string
+	comment?: string,
+	variables?: StatVariables
 ): Resultat | undefined {
 	if (sort === SortOrder.None) sort = undefined;
 
-	const prepared = prepareDice(dice);
-	if (!prepared.dice.includes("d")) return undefined;
+	const prepared = prepareDice(variables ? bindStatVariables(dice, variables) : dice);
+	if (!inlineStatVariables(prepared.dice, variables).includes("d")) return undefined;
 
 	if (prepared.isSharedRoll) {
 		return sharedRolls(
-			prepared.dice,
+			inlineStatVariables(prepared.dice, variables),
 			engine,
 			pity,
 			prepared.explodingSuccess,
@@ -65,7 +67,7 @@ export function roll(
 	}
 
 	let processedDice = fixParenthesis(prepared.dice);
-	const modificator = getModifier(processedDice);
+	const modificator = getModifier(inlineStatVariables(processedDice, variables));
 
 	// Must extract compare before rolling; skip for curly bulk rolls
 	const compareRegex = processedDice.match(SIGN_REGEX_SPACE);
@@ -91,7 +93,8 @@ export function roll(
 			prepared.explodingSuccess,
 			prepared.diceDisplay,
 			engine,
-			sort
+			sort,
+			variables
 		);
 	}
 
@@ -103,7 +106,7 @@ export function roll(
 
 	let diceRoll: Roll;
 	try {
-		diceRoll = createRoller(engine).roll(diceWithoutComment);
+		diceRoll = createRoller(engine, variables).roll(diceWithoutComment);
 	} catch (error) {
 		throw new DiceTypeError(diceWithoutComment, "roll", error);
 	}
@@ -116,7 +119,13 @@ export function roll(
 	let rerollCount = 0;
 	let pityResult: Resultat | undefined;
 	if (pity && compare) {
-		const pityData = handlePitySystem(diceWithoutComment, compare, diceRoll, engine);
+		const pityData = handlePitySystem(
+			diceWithoutComment,
+			compare,
+			diceRoll,
+			engine,
+			variables
+		);
 		rerollCount = pityData.rerollCount;
 		pityResult = pityData.result;
 		if (pityResult) {

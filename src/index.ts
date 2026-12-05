@@ -9,4 +9,5 @@ export * from "./regex";
 export * from "./roll";
 export * from "./similarities";
 export * from "./utils";
+export * from "./variables";
 export * from "./verify_template";

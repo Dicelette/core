@@ -87,4 +87,3 @@ describe("dice notation inside {{}} blocks", () => {
 		expect(result).toBe("1d20+3>20");
 	});
 });
-
