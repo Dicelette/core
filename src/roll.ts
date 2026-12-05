@@ -289,7 +289,7 @@ function sharedRolls(
 			.replaceAll(OPTIONAL_COMMENT, "")
 			.trim();
 		if (!element.length) continue;
-		let toRoll = element.replace(SYMBOL_DICE, `${diceResult.total}`);
+		const toRoll = element.replace(SYMBOL_DICE, `${diceResult.total}`);
 		const compareRegex = toRoll.match(SIGN_REGEX_SPACE);
 		if (compareRegex) {
 			if (isSharedCurly) {
@@ -320,6 +320,23 @@ function sharedRolls(
 					aggregatedCompare = compareResult.compare;
 				if (compareResult.trivial) hasTrivialComparison = true;
 			} else {
+				const compared = rollSharedComparison(
+					element,
+					toRoll,
+					compareRegex,
+					diceResult.total,
+					sharedLabel,
+					engine,
+					pity,
+					rollBounds
+				);
+				if (compared) {
+					results.push(compared.text);
+					segments.push({ ...compared.segment, comment });
+					if (!aggregatedCompare) aggregatedCompare = compared.segment.compare;
+					if (compared.trivial) hasTrivialComparison = true;
+					continue;
+				}
 				const compareResult = compareSignFormule(
 					toRoll,
 					compareRegex,
@@ -329,7 +346,6 @@ function sharedRolls(
 					pity,
 					rollBounds
 				);
-				toRoll = compareResult.dice;
 				results.push(compareResult.results);
 				segments.push({
 					symbol: compareResult.results.startsWith("✓") ? "✓" : "✕",
@@ -357,6 +373,23 @@ function sharedRolls(
 					roll: rollSharedFormula(element, diceResult.total, sharedLabel, engine),
 				});
 			} catch (error) {
+				const sharedRoll = rollSharedFormula(
+					element,
+					diceResult.total,
+					sharedLabel,
+					engine
+				);
+				if (sharedRoll) {
+					results.push(`◈ ${comment}${sharedRoll.present()}`);
+					segments.push({
+						symbol: "◈",
+						comment,
+						total: sharedRoll.total,
+						roll: sharedRoll,
+					});
+					total += sharedRoll.total;
+					continue;
+				}
 				const evaluated = roll(toRoll, engine, pity);
 				if (evaluated) {
 					results.push(
@@ -408,6 +441,51 @@ function rollSharedFormula(
 	} catch {
 		return undefined;
 	}
+}
+
+/** Rolls a compared shared segment (`&+1d6>=12`) once, from the same roll as its segment. */
+function rollSharedComparison(
+	element: string,
+	toRoll: string,
+	compareRegex: RegExpMatchArray,
+	sharedTotal: number,
+	label: string,
+	engine: Engine | null,
+	pity?: boolean,
+	mainBounds?: { min: number; max: number }
+) {
+	const { compare } = getCompare(toRoll, compareRegex, engine, pity);
+	const sharedRoll = rollSharedFormula(
+		element.replace(SIGN_REGEX_SPACE, ""),
+		sharedTotal,
+		label,
+		engine
+	);
+	if (!compare || !sharedRoll) return undefined;
+	const success = matchComparison(compare.sign, sharedRoll.total, compare.value);
+	const sign = success ? compare.sign : inverseSign(compare.sign);
+	return {
+		text: `${success ? "✓" : "✕"} ${withComparison(sharedRoll.present(), compare)}${sign}${compare.value}`,
+		// Dice-free segments only vary with the main roll
+		trivial:
+			sharedRoll.minTotal !== sharedRoll.maxTotal
+				? isTrivialComparison(sharedRoll.maxTotal, sharedRoll.minTotal, compare)
+				: !!mainBounds && isTrivialComparison(mainBounds.max, mainBounds.min, compare),
+		segment: {
+			symbol: success ? "✓" : "✕",
+			total: sharedRoll.total,
+			roll: sharedRoll,
+			compare,
+		} satisfies Omit<SharedSegment, "comment">,
+	};
+}
+
+/** `N: D = T` → `N>5: D>5 = T`, the text format of compared segments. */
+function withComparison(text: string, compare: Compare) {
+	const cmp = `${compare.sign}${compare.value}`;
+	const colon = text.indexOf(": ");
+	const equal = text.lastIndexOf(" = ");
+	return `${text.slice(0, colon)}${cmp}: ${text.slice(colon + 2, equal)}${cmp}${text.slice(equal)}`;
 }
 
 export function replaceInFormula(
