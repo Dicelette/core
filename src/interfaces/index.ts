@@ -31,7 +31,7 @@ export interface SharedSegment {
 	total?: number;
 	/** Missing when the segment can only be rendered from `result`. */
 	roll?: Roll<unknown, "sync" | "async">;
-	/** Comparison of a `✓`/`✕` segment. */
+	/** Comparison of a `✓`/`✕` segment, or of the main roll itself. */
 	compare?: ComparedValue;
 }
 

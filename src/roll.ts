@@ -332,6 +332,7 @@ function sharedRolls(
 			comment: comments,
 			total: diceResult.total,
 			roll: explodingSuccessMain ? undefined : diceResult.rolls?.[0],
+			compare: diceResult.compare,
 		},
 	];
 	const mainRoll = segments[0].roll;
