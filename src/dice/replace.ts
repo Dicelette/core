@@ -7,10 +7,7 @@ const BRACKET_COMMENT_REGEX = /\[(?<comments>.*?)\]/;
 const OPTIONAL_COMMENT_REGEX = /\s+(#|\/\/)(?<comment>.*)/;
 
 export function replaceUnwantedText(dice: string, sortOrder?: SortOrder) {
-	let d = dice.replaceAll(/[{}]/g, "").replaceAll(/s[ad]/gi, "");
-	if (sortOrder) d = sortDice(d, sortOrder);
-	if (!d.length) throw new DiceTypeError(dice, "empty_dice");
-	return d;
+	return sortSharedResults(dice, sortOrder);
 }
 
 export function sortSharedResults(dice: string, sortOrder?: SortOrder) {

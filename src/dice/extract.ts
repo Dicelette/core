@@ -1,10 +1,11 @@
-import { DiceRoller, NumberGenerator } from "@dice-roller/rpg-dice-roller";
 import type { Engine } from "random-js";
+import { DEFAULT_ENGINE } from "../engine";
 import { type Modifier, REMOVER_PATTERN, type Sign, SortOrder } from "../interfaces";
 import { replaceFormulaInDice } from "../similarities";
 import { standardizeDice } from "../utils";
 import { calculator } from "./calculator";
 import { type ExplodingSuccess, normalizeExplodingSuccess } from "./exploding";
+import { createRoller } from "./roller";
 
 export function getModifier(dice: string) {
 	const modifier = dice.matchAll(/(\+|-|%|\/|\^|\*|\*{2})(\d+)/gi);
@@ -46,15 +47,11 @@ export function extractValuesFromOutput(output: string): number[] {
 
 export function getRollBounds(
 	dice: string,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto
+	engine: Engine | null = DEFAULT_ENGINE
 ): { min: number; max: number } | undefined {
 	try {
-		const roller = new DiceRoller();
-		NumberGenerator.generator.engine = engine;
-		const rollResult = roller.roll(dice);
-		const instance = Array.isArray(rollResult) ? rollResult[0] : rollResult;
-		const { minTotal, maxTotal } = instance;
-		return { min: minTotal, max: maxTotal };
+		const { minTotal, maxTotal } = createRoller(engine).roll(dice);
+		if (minTotal !== null && maxTotal !== null) return { min: minTotal, max: maxTotal };
 	} catch (error) {
 		// Ignore bounds computation errors; trivial detection will simply be skipped
 	}

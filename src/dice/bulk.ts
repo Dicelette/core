@@ -1,4 +1,3 @@
-import { DiceRoller, NumberGenerator } from "@dice-roller/rpg-dice-roller";
 import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
 import { DiceTypeError } from "../errors";
@@ -18,6 +17,7 @@ import {
 	setSortOrder,
 } from "./extract";
 import { replaceUnwantedText } from "./replace";
+import { createRoller } from "./roller";
 import { matchComparison } from "./signs";
 
 /** Handles bulk rolls (`N#dice`). */
@@ -88,8 +88,7 @@ export function handleBulkRolls(
 		);
 	}
 
-	const roller = new DiceRoller();
-	NumberGenerator.generator.engine = engine;
+	const roller = createRoller(engine);
 
 	for (let i = 0; i < numberOfDice; i++) {
 		try {
@@ -104,11 +103,11 @@ export function handleBulkRolls(
 
 	return {
 		dice: finalDice,
-		result: replaceUnwantedText(roller.output, sort),
+		result: replaceUnwantedText(roller.present(), sort),
 		comment: comments,
 		compare: compare ? compare : undefined,
 		modifier: modificator,
-		total: roller.total,
+		total: roller.history.total,
 	};
 }
 
@@ -128,8 +127,7 @@ function handleBulkRollsWithComparison(
 ): Resultat {
 	const results: string[] = [];
 	let successCount = 0;
-	const roller = new DiceRoller();
-	NumberGenerator.generator.engine = engine;
+	const roller = createRoller(engine);
 	let trivialComparisonDetected = false;
 
 	const formatOutput = (output: string, addStar: boolean) => {
@@ -151,10 +149,7 @@ function handleBulkRollsWithComparison(
 
 	for (let i = 0; i < numberOfDice; i++) {
 		try {
-			const individualRoll = roller.roll(diceToRoll);
-			const rollInstance = Array.isArray(individualRoll)
-				? individualRoll[0]
-				: individualRoll;
+			const rollInstance = roller.roll(diceToRoll);
 
 			if (!trivialComparisonDetected && activeCompare) {
 				const { maxTotal, minTotal } = rollInstance;
@@ -165,7 +160,7 @@ function handleBulkRollsWithComparison(
 				);
 			}
 
-			const rollOutput = rollInstance.output;
+			const rollOutput = rollInstance.present();
 
 			if (explodingSuccess) {
 				const successesForRoll = countExplodingSuccesses(

@@ -1,4 +1,4 @@
-import type { DiceRoll, DiceRoller } from "@dice-roller/rpg-dice-roller";
+import type { Roll } from "@dice-roller/rpg-dice-roller";
 import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
 import { DiceTypeError } from "../errors";
@@ -10,12 +10,10 @@ import { canComparisonSucceed } from "./compare";
 export function handlePitySystem(
 	dice: string,
 	compare: Compare,
-	diceRoll: DiceRoll | DiceRoll[],
-	roller: DiceRoller,
+	diceRoll: Roll,
 	engine: Engine | null
 ): { rerollCount: number; result?: Resultat } {
-	const currentRoll = Array.isArray(diceRoll) ? diceRoll[0] : diceRoll;
-	const maxPossible = currentRoll ? currentRoll.maxTotal : null;
+	const maxPossible = diceRoll.maxTotal;
 	const isComparisonPossible =
 		maxPossible === null || canComparisonSucceed(maxPossible, compare);
 
@@ -23,7 +21,7 @@ export function handlePitySystem(
 		return { rerollCount: 0 };
 	}
 
-	let isFail = evaluate(`${roller.total}${compare.sign}${compare.value}`);
+	let isFail = evaluate(`${diceRoll.total}${compare.sign}${compare.value}`);
 	if (isFail) {
 		return { rerollCount: 0 };
 	}

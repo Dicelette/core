@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DiceRoller, NumberGenerator } from "@dice-roller/rpg-dice-roller";
-import { isArray } from "mathjs";
 import * as core from "../src";
+import { createRoller } from "../src/dice";
 
 function roll(dice: string) {
-	const roller = new DiceRoller();
-	NumberGenerator.generator.engine = NumberGenerator.engines.nodeCrypto;
-	const res = roller.roll(dice);
-	return isArray(res) ? res[0] : res;
+	return createRoller().roll(dice);
 }
 
 describe("passing", () => {

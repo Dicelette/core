@@ -1,10 +1,11 @@
-import { type DiceRoll, DiceRoller, NumberGenerator } from "@dice-roller/rpg-dice-roller";
+import type { Roll } from "@dice-roller/rpg-dice-roller";
 import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
 
 import {
 	compareSignFormule,
 	countExplodingSuccesses,
+	createRoller,
 	type ExplodingSuccess,
 	extractValuesFromOutput,
 	fixParenthesis,
@@ -25,6 +26,7 @@ import {
 	setSortOrder,
 	sortSharedResults,
 } from "./dice";
+import { DEFAULT_ENGINE } from "./engine";
 import { DiceTypeError } from "./errors";
 import {
 	type Compare,
@@ -40,7 +42,7 @@ import { splitDiceComment } from "./utils";
 /** Parses and rolls a dice string, handling shared rolls, bulk rolls, pity, and comparisons. */
 export function roll(
 	dice: string,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto,
+	engine: Engine | null = DEFAULT_ENGINE,
 	pity?: boolean,
 	sort?: SortOrder,
 	comment?: string
@@ -94,40 +96,27 @@ export function roll(
 	}
 
 	// Standard roll
-	const roller = new DiceRoller();
-	NumberGenerator.generator.engine = engine;
 	const splitResult = splitDiceComment(processedDice);
 	const diceBase = comment !== undefined ? processedDice.trimEnd() : splitResult.dice;
 	const resolvedComment = comment ?? splitResult.comment;
 	const diceWithoutComment = setSortOrder(diceBase, sort);
 
-	let diceRoll: DiceRoll | DiceRoll[];
+	let diceRoll: Roll;
 	try {
-		diceRoll = roller.roll(diceWithoutComment);
+		diceRoll = createRoller(engine).roll(diceWithoutComment);
 	} catch (error) {
 		throw new DiceTypeError(diceWithoutComment, "roll", error);
 	}
 
 	if (compare && diceRoll) {
-		const currentRoll = Array.isArray(diceRoll) ? diceRoll[0] : diceRoll;
-		const trivial = isTrivialComparison(
-			currentRoll.maxTotal,
-			currentRoll.minTotal,
-			compare
-		);
+		const trivial = isTrivialComparison(diceRoll.maxTotal, diceRoll.minTotal, compare);
 		compare.trivial = trivial ? true : undefined;
 	}
 
 	let rerollCount = 0;
 	let pityResult: Resultat | undefined;
 	if (pity && compare) {
-		const pityData = handlePitySystem(
-			diceWithoutComment,
-			compare,
-			diceRoll,
-			roller,
-			engine
-		);
+		const pityData = handlePitySystem(diceWithoutComment, compare, diceRoll, engine);
 		rerollCount = pityData.rerollCount;
 		pityResult = pityData.result;
 		if (pityResult) {
@@ -143,7 +132,7 @@ export function roll(
 		}
 	}
 
-	let resultOutput = replaceUnwantedText(roller.output, sort);
+	let resultOutput = replaceUnwantedText(diceRoll.present(), sort);
 
 	if (prepared.explodingSuccess) {
 		const successes = countExplodingSuccesses(
@@ -178,7 +167,7 @@ export function roll(
 		comment: resolvedComment,
 		compare: compare ? compare : undefined,
 		modifier: modificator,
-		total: roller.total,
+		total: diceRoll.total,
 		pityLogs: rerollCount > 0 ? rerollCount : undefined,
 		trivial: compare?.trivial ? true : undefined,
 	};
@@ -186,7 +175,7 @@ export function roll(
 
 function sharedRolls(
 	dice: string,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto,
+	engine: Engine | null = DEFAULT_ENGINE,
 	pity?: boolean,
 	explodingSuccessMain?: ExplodingSuccess,
 	diceDisplay?: string,
@@ -364,7 +353,7 @@ export function replaceInFormula(
 	diceResult: Resultat,
 	compareResult: { dice: string; compare: Compare | undefined },
 	res: boolean,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto,
+	engine: Engine | null = DEFAULT_ENGINE,
 	pity?: boolean
 ) {
 	const { formule, diceAll } = replaceText(

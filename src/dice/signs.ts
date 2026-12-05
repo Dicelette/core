@@ -1,6 +1,6 @@
-import { NumberGenerator } from "@dice-roller/rpg-dice-roller";
 import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
+import { DEFAULT_ENGINE } from "../engine";
 import type { Compare, Resultat } from "../interfaces";
 import { replaceInFormula, roll } from "../roll";
 import { getCompare, isTrivialComparison } from "./compare";
@@ -52,7 +52,7 @@ export function compareSignFormule(
 	compareRegex: RegExpMatchArray,
 	element: string,
 	diceResult: Resultat,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto,
+	engine: Engine | null = DEFAULT_ENGINE,
 	pity?: boolean,
 	rollBounds?: { min: number; max: number }
 ): { dice: string; results: string; compare?: Compare; trivial: boolean } {

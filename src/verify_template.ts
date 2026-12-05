@@ -2,7 +2,6 @@ import { evaluate } from "mathjs";
 import { type Engine, Random } from "random-js";
 import "uniformize";
 
-import { NumberGenerator } from "@dice-roller/rpg-dice-roller";
 import {
 	createCriticalCustom,
 	DETECT_CRITICAL,
@@ -19,13 +18,14 @@ import {
 	TooManyDice,
 	templateSchema,
 } from ".";
+import { DEFAULT_ENGINE } from "./engine";
 import { isNumber, randomInt } from "./utils";
 
 /** Verifies that the dice roll works by substituting stats with random values. */
 export function evalStatsDice(
 	testDice: string,
 	allStats?: Record<string, number>,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto,
+	engine: Engine | null = DEFAULT_ENGINE,
 	pity?: boolean
 ) {
 	let dice = testDice.trimEnd();
@@ -52,7 +52,7 @@ export function evalStatsDice(
 export function diceRandomParse(
 	value: string,
 	template: StatisticalTemplate,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto
+	engine: Engine | null = DEFAULT_ENGINE
 ) {
 	if (!template.statistics) return replaceFormulaInDice(value.standardize());
 	value = value.standardize();
@@ -82,7 +82,7 @@ export function diceRandomParse(
 export function diceTypeRandomParse(
 	dice: string,
 	template: StatisticalTemplate,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto
+	engine: Engine | null = DEFAULT_ENGINE
 ) {
 	dice = replaceExpByRandom(dice);
 	if (!template.statistics) return dice;
@@ -150,7 +150,7 @@ function convertNumber(number: string | number | undefined) {
 export function verifyTemplateValue(
 	template: unknown,
 	verify = true,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto
+	engine: Engine | null = DEFAULT_ENGINE
 ): StatisticalTemplate {
 	const parsedTemplate = templateSchema.parse(template);
 	const { success, failure } = parsedTemplate.critical ?? {};
@@ -210,7 +210,7 @@ export function verifyTemplateValue(
 /** Test-rolls each damage entry in the template. */
 export function testDiceRegistered(
 	template: StatisticalTemplate,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto
+	engine: Engine | null = DEFAULT_ENGINE
 ) {
 	if (!template.damage) return;
 	const damageEntries = Object.entries(template.damage);
@@ -233,7 +233,7 @@ export function testDiceRegistered(
 /** Test-evaluates each combinaison formula with random stat values. */
 export function testStatCombinaison(
 	template: StatisticalTemplate,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto
+	engine: Engine | null = DEFAULT_ENGINE
 ) {
 	if (!template.statistics) return;
 	// Single pass: partition stats into combinaison vs other in one iteration.
@@ -270,10 +270,10 @@ export function generateRandomStat(
 	total: number | undefined = 100,
 	max?: number,
 	min?: number,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto
+	engine: Engine | null = DEFAULT_ENGINE
 ) {
 	if (total <= 1) throw new RangeError(`total must be greater than 1, got ${total}`);
-	const random = new Random(engine || NumberGenerator.engines.nodeCrypto);
+	const random = new Random(engine || DEFAULT_ENGINE);
 	const effectiveMin = Math.max(min ?? 1, 1);
 	const effectiveMax = Math.min(max ?? total - 1, total - 1);
 	if (effectiveMin > effectiveMax) throw new MaxGreater(effectiveMin, effectiveMax);

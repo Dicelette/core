@@ -1,16 +1,18 @@
-import { NumberGenerator } from "@dice-roller/rpg-dice-roller";
 import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
+import { DEFAULT_ENGINE } from "../engine";
 import { type ComparedValue, SIGN_REGEX, SIGN_REGEX_SPACE } from "../interfaces";
 import { roll } from "../roll";
 import { isNumber } from "../utils";
 
 /** Checks whether a comparison is trivial: always true or always false given the roll bounds. */
 export function isTrivialComparison(
-	maxValue: number,
-	minValue: number,
+	maxValue: number | null,
+	minValue: number | null,
 	compare: ComparedValue
 ): boolean {
+	// v6 returns null bounds when they can't be computed (e.g. exploding dice)
+	if (maxValue === null || minValue === null) return false;
 	const canSucceed = canComparisonSucceed(maxValue, compare, minValue);
 	const canFail = canComparisonFail(maxValue, compare, minValue);
 	return !canSucceed || !canFail;
@@ -43,7 +45,7 @@ export function canComparisonFail(
 
 export function rollCompare(
 	value: unknown,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto,
+	engine: Engine | null = DEFAULT_ENGINE,
 	pity?: boolean
 ) {
 	if (isNumber(value)) return { value: Number.parseInt(value as string, 10) };
@@ -72,7 +74,7 @@ export function rollCompare(
 export function getCompare(
 	dice: string,
 	compareRegex: RegExpMatchArray,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto,
+	engine: Engine | null = DEFAULT_ENGINE,
 	pity?: boolean
 ): { dice: string; compare: ComparedValue | undefined } {
 	if (
