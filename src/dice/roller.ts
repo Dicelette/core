@@ -10,6 +10,9 @@ import { labelStatVariables, type StatVariables } from "../variables";
 
 type AnyRoll = Roll<unknown, "sync" | "async">;
 
+/** Variable standing for the main roll in shared segments (`&`). */
+export const SHARED_VARIABLE = "_shared";
+
 /** Text output parsed downstream by the bot: keeps v5 critical markers, drops `{}` and `sa`/`sd`.
  * Variables show their original stat name in the notation and their value in the result. */
 export class DicelettePresenter extends presenters.TextPresenter {
@@ -29,7 +32,8 @@ export class DicelettePresenter extends presenters.TextPresenter {
 	}
 
 	protected override reference(result: results.ReferenceResult): string {
-		return this.formatNumber(result.value);
+		const value = this.formatNumber(result.value);
+		return result.node.path.join(".") === SHARED_VARIABLE ? `[${value}]` : value;
 	}
 
 	protected override group(result: results.GroupResult): string {

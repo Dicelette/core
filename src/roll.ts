@@ -23,6 +23,8 @@ import {
 	prepareDice,
 	replaceText,
 	replaceUnwantedText,
+	resolvedNotation,
+	SHARED_VARIABLE,
 	setSortOrder,
 	sortSharedResults,
 } from "./dice";
@@ -33,10 +35,12 @@ import {
 	type ComparedValue,
 	OPTIONAL_COMMENT,
 	type Resultat,
+	type SharedSegment,
 	SIGN_REGEX_SPACE,
 	SortOrder,
 	SYMBOL_DICE,
 } from "./interfaces";
+import { COMMENT_REGEX } from "./interfaces/constant";
 import { splitDiceComment } from "./utils";
 import { bindStatVariables, inlineStatVariables, type StatVariables } from "./variables";
 
@@ -254,6 +258,16 @@ function sharedRolls(
 	let aggregatedCompare = diceResult.compare;
 	let hasTrivialComparison = diceResult.compare?.trivial === true;
 	results.push(`※ ${comments}${diceResult.result}`);
+	const segments: SharedSegment[] = [
+		{
+			symbol: "※",
+			comment: comments,
+			total: diceResult.total,
+			roll: explodingSuccessMain ? undefined : diceResult.rolls?.[0],
+		},
+	];
+	const mainRoll = segments[0].roll;
+	const sharedLabel = `[${(mainRoll && resolvedNotation(mainRoll)) ?? diceResult.dice.replace(COMMENT_REGEX, "")}]`;
 	let total = diceResult.total;
 	diceResult.comment = mainComment;
 	if (!total) {
@@ -300,6 +314,7 @@ function sharedRolls(
 					successCount = (evaluated?.total ?? 0) ? 1 : 0;
 				}
 				results.push(`※ ${comment}${diceAll}: ${successCount}`);
+				segments.push({ symbol: "※", comment, total: successCount });
 				total += successCount;
 				if (!aggregatedCompare && compareResult.compare)
 					aggregatedCompare = compareResult.compare;
@@ -316,6 +331,10 @@ function sharedRolls(
 				);
 				toRoll = compareResult.dice;
 				results.push(compareResult.results);
+				segments.push({
+					symbol: compareResult.results.startsWith("✓") ? "✓" : "✕",
+					comment,
+				});
 				if (!aggregatedCompare && compareResult.compare)
 					aggregatedCompare = compareResult.compare;
 				if (compareResult.trivial) hasTrivialComparison = true;
@@ -331,6 +350,12 @@ function sharedRolls(
 				const evaluated = evaluate(toRoll);
 				results.push(`◈ ${comment}${diceAll}: ${formule} = ${evaluated}`);
 				total += Number.parseInt(evaluated, 10);
+				segments.push({
+					symbol: "◈",
+					comment,
+					total: Number(evaluated),
+					roll: rollSharedFormula(element, diceResult.total, sharedLabel, engine),
+				});
 			} catch (error) {
 				const evaluated = roll(toRoll, engine, pity);
 				if (evaluated) {
@@ -340,16 +365,23 @@ function sharedRolls(
 					if (!aggregatedCompare && evaluated.compare)
 						aggregatedCompare = evaluated.compare;
 					if (evaluated.compare?.trivial) hasTrivialComparison = true;
+					segments.push({ symbol: "◈", comment, total: evaluated.total ?? 0 });
 				} else throw new DiceTypeError(element, "roll", error);
 				total += evaluated.total ?? 0;
 			}
 		}
 	}
 	// Hidden rolls add a dummy first entry; drop it
-	if (hidden) results.shift();
+	if (hidden) {
+		results.shift();
+		segments.shift();
+	}
 	return {
 		dice: displayDice,
 		result: sortSharedResults(results.join(";"), sortFromMain),
+		// Sorting reorders `result`, so segments would no longer line up
+		segments: sortFromMain ? undefined : segments,
+		labels: { [SHARED_VARIABLE]: sharedLabel },
 		comment: mainComment,
 		compare:
 			hasTrivialComparison && aggregatedCompare
@@ -359,6 +391,23 @@ function sharedRolls(
 		total,
 		trivial: hasTrivialComparison ? true : undefined,
 	};
+}
+
+/** Rolls a dice-free shared segment (`&+3`) so presenters can show `[1d20+2]+3` / `[13]+3`. */
+function rollSharedFormula(
+	element: string,
+	sharedTotal: number,
+	label: string,
+	engine: Engine | null
+): Roll | undefined {
+	try {
+		return createRoller(engine, {
+			data: { [SHARED_VARIABLE]: sharedTotal },
+			labels: { [SHARED_VARIABLE]: label },
+		}).roll(element.replaceAll(SYMBOL_DICE, `$${SHARED_VARIABLE}`));
+	} catch {
+		return undefined;
+	}
 }
 
 export function replaceInFormula(
