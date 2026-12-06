@@ -145,3 +145,14 @@ describe("renderTemplate", () => {
 		expect(line).toBe(`\` [${res.total}] \` (\`1d20+3\`)`);
 	});
 });
+
+describe("counted comparison", () => {
+	it("shows a disabled comparison as a success count", () => {
+		let res = core.roll("1d20+3")!;
+		while (res.total! < 13) res = core.roll("1d20+3")!;
+		const line = res.rolls![0].present(
+			new core.DiscordPresenter({ countedCompare: { sign: ">=", value: 10 } })
+		);
+		expect(line).toBe(`\`1d20+3>=10\` ⟶ \`[${res.total! - 3}×]+3\` = \` [1] \``);
+	});
+});

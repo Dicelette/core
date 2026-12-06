@@ -21,6 +21,8 @@ export interface Resultat {
 	labels?: Record<string, string>;
 	/** Segments of a shared roll (`;`), aligned with `result`. */
 	segments?: SharedSegment[];
+	/** Comparison shown as a 0/1 success count instead of a verdict (disabled comparisons). */
+	countedCompare?: ComparedValue;
 	/** Success counting of the (main) exploding roll (`4d6!>>4`). */
 	explodingSuccess?: ExplodingSuccess;
 }

@@ -1,4 +1,4 @@
-import { ast, type Roll } from "@dice-roller/rpg-dice-roller";
+import { ast, type Roll, type results } from "@dice-roller/rpg-dice-roller";
 import type { Compare, ComparedValue } from "../interfaces";
 import {
 	DISPLAY_SIGN,
@@ -29,6 +29,8 @@ export interface DiscordPresenterOptions {
 	joiner?: string;
 	/** Line template, with `{{verdict}}`, `{{notation}}`, `{{details}}` and `{{total}}`. */
 	format?: string;
+	/** Shows the comparison as a 0/1 success count, from `Resultat.countedCompare`. */
+	countedCompare?: Compare;
 	/** Counts successes instead of summing, from `Resultat.explodingSuccess`. */
 	explodingSuccess?: ExplodingSuccess;
 	/** Translated verdict for a roll (e.g. `**Success**`); the bot keeps criticals and i18n. */
@@ -148,6 +150,7 @@ export class DiscordPresenter extends DicelettePresenter {
 	readonly #verdict?: DiscordPresenterOptions["verdict"];
 	readonly #total?: DiscordPresenterOptions["total"];
 	readonly #format: string;
+	readonly #counted?: Compare;
 
 	constructor(options: DiscordPresenterOptions = {}) {
 		super(options.labels);
@@ -158,6 +161,7 @@ export class DiscordPresenter extends DicelettePresenter {
 		this.#verdict = options.verdict;
 		this.#total = options.total;
 		this.#format = options.format ?? ROLL_FORMAT;
+		this.#counted = options.countedCompare;
 	}
 
 	protected override roll(roll: AnyRoll): string {
@@ -176,12 +180,28 @@ export class DiscordPresenter extends DicelettePresenter {
 					exploding.originalSegment
 				)
 			: this.notation(roll);
+		const counted = this.#counted;
+		if (counted)
+			return renderTemplate(this.#format, {
+				notation: code(`${written}${counted.sign}${counted.value}`),
+				details: code(this.visit(mainResult(roll.result))),
+				total: `\` [${matchComparison(counted.sign, total, counted.value) ? 1 : 0}] \``,
+			});
 		return renderTemplate(this.#format, {
 			verdict: this.#verdict?.(roll, success),
 			notation: `${code(written)}${resolved ? ` | ${code(resolved)}` : ""}`,
 			details: code(this.visit(mainResult(roll.result))),
 			total: this.#total?.(roll) ?? this.total(total, compare),
 		});
+	}
+
+	/** Marks the dice that pass a counted comparison on their own, like pool successes. */
+	protected override die(result: results.DieResult, pool: results.PoolResult): string {
+		const die = super.die(result, pool);
+		const counted = this.#counted;
+		if (!counted || !matchComparison(counted.sign, result.value, counted.value))
+			return die;
+		return die.replace(/^(-?\d+)/, "$1*");
 	}
 
 	private total(total: number, compare?: Compare): string {
