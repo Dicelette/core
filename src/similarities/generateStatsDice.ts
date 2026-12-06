@@ -1,6 +1,11 @@
 import { evaluate } from "mathjs";
 import { FormulaError } from "../errors";
-import { FORMULA_BLOCK } from "../interfaces/constant";
+import {
+	DETECT_CRITICAL_ALL,
+	DICE_NOTATION,
+	FORMULA_BLOCK,
+	REMOVER_PATTERN,
+} from "../interfaces/constant";
 import { roll } from "../roll";
 import { bindStatVariables, type StatVariables } from "../variables";
 import { findBestStatMatch } from "./similarity";
@@ -131,11 +136,8 @@ function replaceStatTokens(
 
 /** Rolls each unique dice notation (e.g. `1d6`) in a formula once, reusing the value for repeats. */
 function rollDiceInFormula(formulae: string): string {
-	const diceNotation = /\b\d*d\d+\b/gi;
-	if (!diceNotation.test(formulae)) return formulae;
-	diceNotation.lastIndex = 0;
 	const diceMap = new Map<string, string>();
-	return formulae.replace(diceNotation, (match) => {
+	return formulae.replace(DICE_NOTATION, (match) => {
 		const key = match.toLowerCase();
 		if (!diceMap.has(key)) {
 			const rollResult = roll(match);
@@ -162,6 +164,68 @@ export function replaceFormulaInDice(dice: string) {
 	}
 
 	return cleanedDice(modifiedDice);
+}
+
+/** Evaluates a `{{formula}}` block holding `{cs:…}`/`{cf:…}` blocks (`$>=85?69{cs:<=5+($-85)}:$`).
+ * In a ternary, only the criticals of the taken branch are kept. Undefined if it can't be evaluated yet. */
+export function evaluateFormulaWithCriticals(formula: string): string | undefined {
+	const rolled = rollDiceInFormula(formula);
+	const criticals: { block: string; at: number }[] = [];
+	let removed = 0;
+	const cleaned = rolled.replace(REMOVER_PATTERN.CRITICAL_BLOCK, (block, ...args) => {
+		const offset = args.at(-2) as number;
+		criticals.push({ block: evaluateCritical(block), at: offset - removed });
+		removed += block.length;
+		return "";
+	});
+	try {
+		const value = evaluate(cleaned);
+		const ternary = topLevelTernary(cleaned);
+		const kept = ternary
+			? criticals.filter(({ at }) => {
+					if (at <= ternary.question) return true;
+					const taken = evaluate(cleaned.slice(0, ternary.question)) ? "true" : "false";
+					return (at <= ternary.colon ? "true" : "false") === taken;
+				})
+			: criticals;
+		return `${value}${kept.map(({ block }) => block).join("")}`;
+	} catch {
+		return undefined;
+	}
+}
+
+function evaluateCritical(block: string) {
+	const parsed = DETECT_CRITICAL_ALL.exec(block);
+	if (!parsed) return block;
+	const [, prefix, operator, expression] = parsed;
+	try {
+		return `${prefix}${operator}${evaluate(expression)}}`;
+	} catch {
+		return block;
+	}
+}
+
+/** Positions of the outermost `?` and its `:`, ignoring parentheses and nested ternaries. */
+function topLevelTernary(
+	formula: string
+): { question: number; colon: number } | undefined {
+	let depth = 0;
+	let nested = 0;
+	let question = -1;
+	for (let i = 0; i < formula.length; i++) {
+		const char = formula[i];
+		if (char === "(") depth++;
+		else if (char === ")") depth--;
+		else if (depth > 0) continue;
+		else if (char === "?") {
+			if (question === -1) question = i;
+			else nested++;
+		} else if (char === ":" && question !== -1) {
+			if (nested === 0) return { question, colon: i };
+			nested--;
+		}
+	}
+	return undefined;
 }
 
 /** Normalizes sign runs: `++`→`+`, `+-`→`-`, `--`→`+`. */
