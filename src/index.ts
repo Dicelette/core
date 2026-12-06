@@ -6,11 +6,14 @@ export {
 	DicelettePresenter,
 	DiscordPresenter,
 	type DiscordPresenterOptions,
+	formatCompared,
+	formatComparisons,
 	mainResult,
 	matchComparison,
 	naturalDice,
 	resolvedNotation,
 	rolledTotal,
+	type ShownComparison,
 } from "./dice";
 export * from "./engine";
 export * from "./errors";

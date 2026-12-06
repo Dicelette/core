@@ -1,15 +1,25 @@
 import { ast, type Roll } from "@dice-roller/rpg-dice-roller";
-import type { Compare } from "../interfaces";
+import type { Compare, ComparedValue } from "../interfaces";
 import { DISPLAY_SIGN, FAILED_SIGN, NOTATION_PATTERN } from "../interfaces/constant";
 import { collectPools, DicelettePresenter, mainResult, rolledTotal } from "./roller";
 import { matchComparison } from "./signs";
 
 type AnyRoll = Roll<unknown, "sync" | "async">;
 
+export interface ShownComparison {
+	compare: ComparedValue;
+	/** Text appended after the comparison (e.g. ` (opposition)`). */
+	label?: string;
+}
+
 export interface DiscordPresenterOptions {
 	/** Variable labels, from `StatVariables.labels`. */
 	labels?: Record<string, string>;
 	compare?: Compare;
+	/** Comparisons shown after the total; the first one decides the success. */
+	comparisons?: ShownComparison[];
+	/** Joins the chained comparisons. */
+	joiner?: string;
 	/** Translated verdict for a roll (e.g. `**Success**`); the bot keeps criticals and i18n. */
 	verdict?: (roll: AnyRoll, success?: boolean) => string | undefined;
 	/** Replaces the text after ` = ` (e.g. chained oppositions built by the bot). */
@@ -54,6 +64,34 @@ export function resolvedNotation(roll: AnyRoll): string | undefined {
 	return notation.replaceAll(NOTATION_PATTERN.IMPLICIT_SINGLE_DIE, "$11d$2");
 }
 
+/** Right side of a comparison, with its computation if any (`45+40 ═ 85`). */
+export function formatCompared(compare: ComparedValue): string {
+	if (compare.rollValue && !compare.originalDice)
+		return `${compare.rollValue} ═ ${compare.value}`;
+	if (compare.rollValue) return compare.rollValue.replaceAll("=", "═");
+	return `${compare.value}`;
+}
+
+/** The comparison's sign when `total` passes it, its opposite otherwise. */
+export function comparedSign(compare: Compare, total: number): string {
+	const sign = matchComparison(compare.sign, total, compare.value)
+		? compare.sign
+		: (FAILED_SIGN[compare.sign] ?? "");
+	return DISPLAY_SIGN[sign] ?? sign;
+}
+
+/** `` `[12] ⩾ 10` (base) & `⩾ 15` `` */
+export function formatComparisons(
+	total: number,
+	[main, ...chain]: ShownComparison[],
+	joiner = "&"
+): string {
+	const shown = ({ compare, label }: ShownComparison) =>
+		`${comparedSign(compare, total)} ${formatCompared(compare)}\`${label ?? ""}`;
+	const chained = chain.map((c) => ` ${joiner} \`${shown(c)}`).join("");
+	return `\`[${total}] ${shown(main)}${chained}`;
+}
+
 /** The main comparison as evaluated by the library (`1d20+3 >= 12`). */
 function treeCompare(roll: AnyRoll): Compare | undefined {
 	const result = roll.result;
@@ -66,12 +104,16 @@ function treeCompare(roll: AnyRoll): Compare | undefined {
 /** Discord markdown for one roll line: `` `notation` ⟶ `details` = `total` ``. */
 export class DiscordPresenter extends DicelettePresenter {
 	readonly #compare?: Compare;
+	readonly #comparisons?: ShownComparison[];
+	readonly #joiner?: string;
 	readonly #verdict?: DiscordPresenterOptions["verdict"];
 	readonly #total?: DiscordPresenterOptions["total"];
 
 	constructor(options: DiscordPresenterOptions = {}) {
 		super(options.labels);
-		this.#compare = options.compare;
+		this.#comparisons = options.comparisons;
+		this.#compare = options.compare ?? options.comparisons?.[0]?.compare;
+		this.#joiner = options.joiner;
 		this.#verdict = options.verdict;
 		this.#total = options.total;
 	}
@@ -85,17 +127,15 @@ export class DiscordPresenter extends DicelettePresenter {
 		const resolved = resolvedNotation(roll);
 		const notation = `${code(this.notation(roll))}${resolved ? ` | ${code(resolved)}` : ""}`;
 		const line = `${notation} ⟶ ${code(this.visit(mainResult(roll.result)))} = `;
-		const result = `${line}${this.#total?.(roll) ?? this.total(total, success, compare)}`;
+		const result = `${line}${this.#total?.(roll) ?? this.total(total, compare)}`;
 		const verdict = this.#verdict?.(roll, success);
 		return verdict ? `${verdict} — ${result}` : result;
 	}
 
-	private total(total: number, success?: boolean, compare?: Compare): string {
-		if (!compare || success === undefined) return `\` [${total}] \``;
-		const sign = success
-			? (DISPLAY_SIGN[compare.sign] ?? compare.sign)
-			: (FAILED_SIGN[compare.sign] ?? "");
-		return `\`[${total}] ${sign} ${compare.value}\``;
+	private total(total: number, compare?: Compare): string {
+		const comparisons = this.#comparisons ?? (compare ? [{ compare }] : undefined);
+		if (!comparisons?.length) return `\` [${total}] \``;
+		return formatComparisons(total, comparisons, this.#joiner);
 	}
 }
 

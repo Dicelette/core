@@ -77,3 +77,29 @@ describe("DiscordPresenter", () => {
 		expect(core.resolvedNotation(core.roll("2d6")!.rolls![0])).toBeUndefined();
 	});
 });
+
+describe("formatComparisons", () => {
+	it("formats a computed comparison", () => {
+		expect(core.formatCompared({ sign: "<=", value: 85, rollValue: "45+40" })).toBe(
+			"45+40 ═ 85"
+		);
+	});
+
+	it("shows the failed sign and the chained comparisons", () => {
+		const text = core.formatComparisons(
+			14,
+			[
+				{ compare: { sign: ">=", value: 15 }, label: " (opposition)" },
+				{ compare: { sign: ">=", value: 10 }, label: " (base)" },
+			],
+			"&"
+		);
+		expect(text).toBe("`[14] ⩽ 15` (opposition) & `⩾ 10` (base)");
+	});
+
+	it("displays a failed equality as ≠", () => {
+		expect(core.formatComparisons(4, [{ compare: { sign: "==", value: 10 } }])).toBe(
+			"`[4] ≠ 10`"
+		);
+	});
+});
