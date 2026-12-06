@@ -60,3 +60,8 @@ export const FAILED_SIGN: Record<string, string> = {
 	"!=": "==",
 	"==": "!=",
 };
+
+/** Default roll line of the Discord presenter; an empty part drops the separator after it. */
+export const ROLL_FORMAT = "{{verdict}} — {{notation}} ⟶ {{details}} = {{total}}";
+/** `{{name}}` placeholder of a display template. */
+export const TEMPLATE_PLACEHOLDER = /(\{\{\s*\w+\s*\}\})/;

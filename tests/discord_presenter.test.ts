@@ -125,3 +125,23 @@ describe("tree rendering edge cases", () => {
 		expect(res.segments!.map((s) => s.total)).toEqual([0, 5]);
 	});
 });
+
+describe("renderTemplate", () => {
+	it("drops the separator after an empty part", () => {
+		expect(core.renderTemplate("{{a}} — {{b}} = {{c}}", { b: "x", c: "y" })).toBe(
+			"x = y"
+		);
+	});
+
+	it("drops the separator before an empty last part", () => {
+		expect(core.renderTemplate("<{{a}} — {{b}}>", { a: "x" })).toBe("<x>");
+	});
+
+	it("formats a roll line with a custom template", () => {
+		const res = core.roll("1d20+3")!;
+		const line = res.rolls![0].present(
+			new core.DiscordPresenter({ format: "{{total}} ({{notation}})" })
+		);
+		expect(line).toBe(`\` [${res.total}] \` (\`1d20+3\`)`);
+	});
+});

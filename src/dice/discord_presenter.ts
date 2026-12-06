@@ -1,6 +1,12 @@
 import { ast, type Roll } from "@dice-roller/rpg-dice-roller";
 import type { Compare, ComparedValue } from "../interfaces";
-import { DISPLAY_SIGN, FAILED_SIGN, NOTATION_PATTERN } from "../interfaces/constant";
+import {
+	DISPLAY_SIGN,
+	FAILED_SIGN,
+	NOTATION_PATTERN,
+	ROLL_FORMAT,
+	TEMPLATE_PLACEHOLDER,
+} from "../interfaces/constant";
 import { countExplodingSuccesses, type ExplodingSuccess } from "./exploding";
 import { collectPools, DicelettePresenter, mainResult, rolledTotal } from "./roller";
 import { matchComparison } from "./signs";
@@ -21,6 +27,8 @@ export interface DiscordPresenterOptions {
 	comparisons?: ShownComparison[];
 	/** Joins the chained comparisons. */
 	joiner?: string;
+	/** Line template, with `{{verdict}}`, `{{notation}}`, `{{details}}` and `{{total}}`. */
+	format?: string;
 	/** Counts successes instead of summing, from `Resultat.explodingSuccess`. */
 	explodingSuccess?: ExplodingSuccess;
 	/** Translated verdict for a roll (e.g. `**Success**`); the bot keeps criticals and i18n. */
@@ -95,6 +103,33 @@ export function formatComparisons(
 	return `\`[${total}] ${shown(main)}${chained}`;
 }
 
+/** Fills `{{name}}` placeholders. An empty value also drops the text up to the next placeholder,
+ * or the text before it when it's the last one: `{{a}} — {{b}}` gives `b` when `a` is empty. */
+export function renderTemplate(
+	template: string,
+	values: Record<string, string | undefined>
+): string {
+	const tokens = template.split(TEMPLATE_PLACEHOLDER);
+	const keyOf = (i: number) =>
+		i % 2 === 1 ? tokens[i].replace(/[{}\s]/g, "") : undefined;
+	const isEmpty = (i: number) => {
+		const key = keyOf(i);
+		return key !== undefined && !values[key];
+	};
+	const lastKey = tokens.length - 2;
+	return tokens
+		.map((token, i) => {
+			const key = keyOf(i);
+			if (key !== undefined) return values[key] ?? "";
+			const between = i > 0 && i < tokens.length - 1;
+			if (!between) return token;
+			if (isEmpty(i - 1)) return "";
+			if (i + 1 === lastKey && isEmpty(i + 1)) return "";
+			return token;
+		})
+		.join("");
+}
+
 /** The main comparison as evaluated by the library (`1d20+3 >= 12`). */
 function treeCompare(roll: AnyRoll): Compare | undefined {
 	const result = roll.result;
@@ -112,6 +147,7 @@ export class DiscordPresenter extends DicelettePresenter {
 	readonly #explodingSuccess?: ExplodingSuccess;
 	readonly #verdict?: DiscordPresenterOptions["verdict"];
 	readonly #total?: DiscordPresenterOptions["total"];
+	readonly #format: string;
 
 	constructor(options: DiscordPresenterOptions = {}) {
 		super(options.labels);
@@ -121,6 +157,7 @@ export class DiscordPresenter extends DicelettePresenter {
 		this.#explodingSuccess = options.explodingSuccess;
 		this.#verdict = options.verdict;
 		this.#total = options.total;
+		this.#format = options.format ?? ROLL_FORMAT;
 	}
 
 	protected override roll(roll: AnyRoll): string {
@@ -139,11 +176,12 @@ export class DiscordPresenter extends DicelettePresenter {
 					exploding.originalSegment
 				)
 			: this.notation(roll);
-		const notation = `${code(written)}${resolved ? ` | ${code(resolved)}` : ""}`;
-		const line = `${notation} ⟶ ${code(this.visit(mainResult(roll.result)))} = `;
-		const result = `${line}${this.#total?.(roll) ?? this.total(total, compare)}`;
-		const verdict = this.#verdict?.(roll, success);
-		return verdict ? `${verdict} — ${result}` : result;
+		return renderTemplate(this.#format, {
+			verdict: this.#verdict?.(roll, success),
+			notation: `${code(written)}${resolved ? ` | ${code(resolved)}` : ""}`,
+			details: code(this.visit(mainResult(roll.result))),
+			total: this.#total?.(roll) ?? this.total(total, compare),
+		});
 	}
 
 	private total(total: number, compare?: Compare): string {
