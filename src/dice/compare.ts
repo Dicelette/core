@@ -77,6 +77,17 @@ export function rollCompare(
  * Extracts a comparison from the dice string. `{...}` groups use "target success" counting
  * (e.g. `{2d3>=4}` counts qualifying dice) instead of comparing the total.
  */
+/** A Dicelette comparison on the total: outside parentheses (`(d20>=15)`, ternaries) and not a chained
+ * target-success modifier (`4d10>=8>=10:2`), which the library evaluates itself. */
+export function isDiceletteComparison(
+	dice: string,
+	compareRegex: RegExpMatchArray
+): boolean {
+	const before = dice.slice(0, compareRegex.index);
+	const depth = (before.match(/\(/g)?.length ?? 0) - (before.match(/\)/g)?.length ?? 0);
+	return depth === 0 && !/[<>=:?]/.test(compareRegex[2]);
+}
+
 /** Splits the main comparison (`1d20+3>=45+40`) without rolling it; undefined for target-success counting. */
 export function extractComparison(
 	dice: string,

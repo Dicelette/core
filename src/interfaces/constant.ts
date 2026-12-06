@@ -37,7 +37,8 @@ export const TARGET_SUCCESS =
 	/((\{[^}]*,[^}]*\}|([><=!]+\d+f))([><=]|!=)+\d+\}?)|\{[^}]*(([><=]|!=)+)[^}]*\}/;
 
 export const NOTATION_PATTERN = {
-	CURLY_BRACES: /[{}]/g,
+	/** Group braces, but not custom dice faces (`d{1,1,2,5}`). */
+	CURLY_BRACES: /d\{[^}]*\}|[{}]/g,
 	IMPLICIT_SINGLE_DIE: /(^|[^\w)])d(\d)/g,
 	SORT_SUFFIX: /([\d)])s[ad]/gi,
 } as const;

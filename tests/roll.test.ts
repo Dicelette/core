@@ -156,3 +156,40 @@ describe("Shared rolls with spaces after separator", () => {
 		expect(core.roll("1d6;")?.result).toMatch(/^※ 1d6: \[\d] = \d$/);
 	});
 });
+
+describe("v6 notations", () => {
+	it.each([
+		"(d4)d6",
+		"d(2d4)",
+		"4d6kh(d4)",
+		"(max(4,2))d10",
+		"d{1,1,2,5}",
+		"d{-3...3}",
+		"d6!3",
+		"d6ro:3",
+		"2d6!m",
+		"floor(4d6/3)",
+		"min(4d6, 20)",
+	])("rolls %s", (dice) => {
+		expect(core.roll(dice)?.total).toBeTypeOf("number");
+	});
+
+	it("leaves comparisons in parentheses and ternaries to the library", () => {
+		const compared = core.roll("(d20+5>=15)");
+		expect(compared?.compare).toBeUndefined();
+		expect([0, 1]).toContain(compared?.total);
+		expect(core.roll("((d20)>=15)?(2d6):(0)")?.compare).toBeUndefined();
+		expect(core.roll("4d10>=8>=10:2f=1:2")?.compare).toBeUndefined();
+	});
+
+	it("keeps ^ as an exponent", () => {
+		expect(core.roll("3d20^4")?.result).toMatch(
+			/^3d20\*\*4: \[\d+, \d+, \d+\]\^4 = \d+$/
+		);
+	});
+
+	it("rounds totals to 2 decimals", () => {
+		const total = core.roll("sqrt(4d6)")!.total!;
+		expect(Math.round(total * 100) / 100).toBe(total);
+	});
+});

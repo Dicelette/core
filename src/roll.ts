@@ -20,6 +20,7 @@ import {
 	handleBulkRolls,
 	handlePitySystem,
 	inverseSign,
+	isDiceletteComparison,
 	isTrivialComparison,
 	matchComparison,
 	normalizeExplodingSuccess,
@@ -99,7 +100,11 @@ function rollDice(
 	let compare: ComparedValue | undefined;
 	let comparison: ReturnType<typeof extractComparison>;
 	const withComparison = processedDice;
-	if (compareRegex && !prepared.isCurlyBulk) {
+	if (
+		compareRegex &&
+		!prepared.isCurlyBulk &&
+		isDiceletteComparison(processedDice, compareRegex)
+	) {
 		comparison = isBulk ? undefined : extractComparison(processedDice, compareRegex);
 		if (comparison) processedDice = comparison.dice;
 		else {

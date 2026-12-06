@@ -100,5 +100,5 @@ export class DiscordPresenter extends DicelettePresenter {
 }
 
 function code(text: string) {
-	return `\`${text.replaceAll("*", "×")}\``;
+	return `\`${text.replaceAll("**", "^").replaceAll("*", "×")}\``;
 }

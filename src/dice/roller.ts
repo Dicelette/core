@@ -24,10 +24,16 @@ export class DicelettePresenter extends presenters.TextPresenter {
 			notation = notation.slice(0, notation.lastIndexOf(` ${roll.result.node.op} `));
 		return labelStatVariables(
 			notation
-				.replaceAll(NOTATION_PATTERN.CURLY_BRACES, "")
+				.replaceAll(NOTATION_PATTERN.CURLY_BRACES, (match) =>
+					match.length > 1 ? match : ""
+				)
 				.replaceAll(NOTATION_PATTERN.SORT_SUFFIX, "$1"),
 			this.labels
 		);
+	}
+
+	protected override formatNumber(value: number): string {
+		return super.formatNumber(roundTotal(value));
 	}
 
 	protected override roll(roll: AnyRoll): string {
@@ -82,7 +88,12 @@ export function mainResult(result: results.ExpressionResult): results.Expression
 
 /** Total of the rolled side: a comparison roll's own total is only 0 or 1. */
 export function rolledTotal(roll: AnyRoll): number {
-	return mainResult(roll.result).value;
+	return roundTotal(mainResult(roll.result).value);
+}
+
+/** Totals are rounded to 2 decimals, as in v5 (`sqrt(4d6)`). */
+export function roundTotal(value: number): number {
+	return Math.round(value * 100) / 100;
 }
 
 /** Every dice pool of a result, in notation order. */

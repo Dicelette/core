@@ -20,7 +20,9 @@ export function splitDiceComment(dice: string): {
 /** Standardizes the dice string, leaving bracketed text untouched. */
 export function standardizeDice(dice: string): string {
 	return dice.replace(/(\[[^\]]+])|([^[]+)/g, (_match, insideBrackets, outsideText) =>
-		insideBrackets ? insideBrackets : outsideText.standardize().replaceAll("df", "dF")
+		insideBrackets
+			? insideBrackets
+			: outsideText.replaceAll("^", "**").standardize().replaceAll("df", "dF")
 	);
 }
 
