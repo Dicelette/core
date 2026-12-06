@@ -50,6 +50,13 @@ export class DicelettePresenter extends presenters.TextPresenter {
 		return result.node.path.join(".") === SHARED_VARIABLE ? `[${value}]` : value;
 	}
 
+	/** `[15]>=15 ? [1, 4]` when the condition holds, `[3]>=15 ?: 0` otherwise. */
+	protected override conditional(result: results.ConditionalResult): string {
+		const condition = this.visit(result.condition).replaceAll(/\((\[[^\]]*\])\)/g, "$1");
+		const branch = result.selectedBranch === "true" ? "?" : "?:";
+		return `${condition} ${branch} ${this.visit(result.selectedResult)}`;
+	}
+
 	protected override group(result: results.GroupResult): string {
 		return result.members.map((member) => this.member(member)).join(", ");
 	}

@@ -178,7 +178,11 @@ describe("v6 notations", () => {
 		const compared = core.roll("(d20+5>=15)");
 		expect(compared?.compare).toBeUndefined();
 		expect([0, 1]).toContain(compared?.total);
-		expect(core.roll("((d20)>=15)?(2d6):(0)")?.compare).toBeUndefined();
+		const ternary = core.roll("((d20)>=15)?(2d6):(0)");
+		expect(ternary?.compare).toBeUndefined();
+		expect(ternary?.result).toMatch(
+			/^\(\(d20\)>=15\)\?\(2d6\):\(0\): (\[\d+\]>=15 \? \[\d+, \d+\]|\[\d+\]>=15 \?: 0) = \d+$/
+		);
 		expect(core.roll("4d10>=8>=10:2f=1:2")?.compare).toBeUndefined();
 	});
 
