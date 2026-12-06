@@ -61,7 +61,7 @@ export function normalizeExplodingSuccess(dice: string): ExplodingSuccess | unde
 }
 
 export function countExplodingSuccesses(
-	diceRoll: Roll,
+	diceRoll: Roll<unknown, "sync" | "async">,
 	sign: Compare["sign"],
 	value: number
 ): number {

@@ -31,6 +31,7 @@ import {
 	resolvedNotation,
 	rolledTotal,
 	setSortOrder,
+	sortLikeResults,
 	sortSharedResults,
 } from "./dice";
 import { DEFAULT_ENGINE } from "./engine";
@@ -204,6 +205,7 @@ function rollDice(
 			pityLogs: rerollCount > 0 ? rerollCount : undefined,
 			trivial: compare?.trivial ? true : undefined,
 			rolls: [diceRoll],
+			explodingSuccess: prepared.explodingSuccess,
 			labels: notationLabels(variables),
 		};
 	}
@@ -315,13 +317,13 @@ function sharedRolls(
 	const sortFromMain = getSortOrder(diceMain);
 	const rollBounds = getRollBounds(diceMain, engine);
 	let diceResult = roll(diceMain, engine, pity, sort);
-	if (!diceResult?.total) {
+	if (diceResult?.total === undefined) {
 		if (hidden) {
 			diceResult = roll(fixParenthesis(split[0]), engine, pity, sort);
 			hidden = false;
 		} else return undefined;
 	}
-	if (!diceResult?.total) return undefined;
+	if (diceResult?.total === undefined) return undefined;
 
 	// Double-sign exploding: recompute successes from the first segment's output
 	if (explodingSuccessMain && diceResult.result) {
@@ -338,7 +340,7 @@ function sharedRolls(
 			symbol: "※",
 			comment: comments,
 			total: diceResult.total,
-			roll: explodingSuccessMain ? undefined : diceResult.rolls?.[0],
+			roll: diceResult.rolls?.[0],
 			compare: diceResult.compare,
 		},
 	];
@@ -346,17 +348,6 @@ function sharedRolls(
 	const sharedLabel = `[${(mainRoll && resolvedNotation(mainRoll)) ?? diceResult.dice.replace(COMMENT_REGEX, "")}]`;
 	let total = diceResult.total;
 	diceResult.comment = mainComment;
-	if (!total) {
-		return {
-			dice: displayDice,
-			result: sortSharedResults(results.join(";"), sortFromMain),
-			comment: mainComment,
-			compare: aggregatedCompare,
-			modifier: diceResult.modifier,
-			total,
-			trivial: hasTrivialComparison ? true : undefined,
-		};
-	}
 	for (let element of split.slice(1)) {
 		const comment = formatComment(element);
 		element = element
@@ -488,9 +479,9 @@ function sharedRolls(
 	return {
 		dice: displayDice,
 		result: sortSharedResults(results.join(";"), sortFromMain),
-		// Sorting reorders `result`, so segments would no longer line up
-		segments: sortFromMain ? undefined : segments,
+		segments: sortLikeResults(results, segments, sortFromMain),
 		labels: { [SHARED_VARIABLE]: sharedLabel },
+		explodingSuccess: hidden ? undefined : explodingSuccessMain,
 		comment: mainComment,
 		compare:
 			hasTrivialComparison && aggregatedCompare

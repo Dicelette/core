@@ -1,4 +1,5 @@
 import type { Roll } from "@dice-roller/rpg-dice-roller";
+import type { ExplodingSuccess } from "../dice/exploding";
 export interface Resultat {
 	/** Original dice throw. */
 	dice: string;
@@ -20,6 +21,8 @@ export interface Resultat {
 	labels?: Record<string, string>;
 	/** Segments of a shared roll (`;`), aligned with `result`. */
 	segments?: SharedSegment[];
+	/** Success counting of the (main) exploding roll (`4d6!>>4`). */
+	explodingSuccess?: ExplodingSuccess;
 }
 
 export interface SharedSegment {

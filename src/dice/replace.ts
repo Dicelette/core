@@ -20,17 +20,24 @@ export function sortSharedResults(dice: string, sortOrder?: SortOrder) {
 function sortDice(dice: string, sortOrder: SortOrder) {
 	if (sortOrder === SortOrder.None) return dice;
 	const dices = dice.split(/; ?/);
-	// Pre-parse totals once; avoids parseInt inside the O(n log n) comparator
-	const decorated = dices.map((d) => ({
-		d,
-		v: Number.parseInt(d.split("= ")[1], 10) || 0,
-	}));
-	if (sortOrder === SortOrder.Ascending) {
-		decorated.sort((a, b) => b.v - a.v);
-	} else if (sortOrder === SortOrder.Descending) {
-		decorated.sort((a, b) => a.v - b.v);
-	}
-	return decorated.map((x) => x.d).join("; ");
+	return sortedIndices(dices, sortOrder)
+		.map((i) => dices[i])
+		.join("; ");
+}
+
+/** Reorders `items` like their matching `results` are sorted by `sortSharedResults`. */
+export function sortLikeResults<T>(results: string[], items: T[], sortOrder?: SortOrder) {
+	if (!sortOrder || sortOrder === SortOrder.None) return items;
+	return sortedIndices(results, sortOrder).map((i) => items[i]);
+}
+
+function sortedIndices(results: string[], sortOrder: SortOrder) {
+	const values = results.map((d) => Number.parseInt(d.split("= ")[1], 10) || 0);
+	const indices = results.map((_, i) => i);
+	if (sortOrder === SortOrder.Ascending) indices.sort((a, b) => values[b] - values[a]);
+	else if (sortOrder === SortOrder.Descending)
+		indices.sort((a, b) => values[a] - values[b]);
+	return indices;
 }
 
 export function fixParenthesis(dice: string) {

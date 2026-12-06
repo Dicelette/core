@@ -1,6 +1,7 @@
 import { ast, type Roll } from "@dice-roller/rpg-dice-roller";
 import type { Compare, ComparedValue } from "../interfaces";
 import { DISPLAY_SIGN, FAILED_SIGN, NOTATION_PATTERN } from "../interfaces/constant";
+import { countExplodingSuccesses, type ExplodingSuccess } from "./exploding";
 import { collectPools, DicelettePresenter, mainResult, rolledTotal } from "./roller";
 import { matchComparison } from "./signs";
 
@@ -20,6 +21,8 @@ export interface DiscordPresenterOptions {
 	comparisons?: ShownComparison[];
 	/** Joins the chained comparisons. */
 	joiner?: string;
+	/** Counts successes instead of summing, from `Resultat.explodingSuccess`. */
+	explodingSuccess?: ExplodingSuccess;
 	/** Translated verdict for a roll (e.g. `**Success**`); the bot keeps criticals and i18n. */
 	verdict?: (roll: AnyRoll, success?: boolean) => string | undefined;
 	/** Replaces the text after ` = ` (e.g. chained oppositions built by the bot). */
@@ -106,6 +109,7 @@ export class DiscordPresenter extends DicelettePresenter {
 	readonly #compare?: Compare;
 	readonly #comparisons?: ShownComparison[];
 	readonly #joiner?: string;
+	readonly #explodingSuccess?: ExplodingSuccess;
 	readonly #verdict?: DiscordPresenterOptions["verdict"];
 	readonly #total?: DiscordPresenterOptions["total"];
 
@@ -114,18 +118,28 @@ export class DiscordPresenter extends DicelettePresenter {
 		this.#comparisons = options.comparisons;
 		this.#compare = options.compare ?? options.comparisons?.[0]?.compare;
 		this.#joiner = options.joiner;
+		this.#explodingSuccess = options.explodingSuccess;
 		this.#verdict = options.verdict;
 		this.#total = options.total;
 	}
 
 	protected override roll(roll: AnyRoll): string {
 		const compare = this.#compare ?? treeCompare(roll);
-		const total = rolledTotal(roll);
+		const exploding = this.#explodingSuccess;
+		const total = exploding
+			? countExplodingSuccesses(roll, exploding.sign, exploding.value)
+			: rolledTotal(roll);
 		const success = compare
 			? matchComparison(compare.sign, total, compare.value)
 			: undefined;
 		const resolved = resolvedNotation(roll);
-		const notation = `${code(this.notation(roll))}${resolved ? ` | ${code(resolved)}` : ""}`;
+		const written = exploding
+			? this.notation(roll).replace(
+					exploding.normalizedSegment,
+					exploding.originalSegment
+				)
+			: this.notation(roll);
+		const notation = `${code(written)}${resolved ? ` | ${code(resolved)}` : ""}`;
 		const line = `${notation} ⟶ ${code(this.visit(mainResult(roll.result)))} = `;
 		const result = `${line}${this.#total?.(roll) ?? this.total(total, compare)}`;
 		const verdict = this.#verdict?.(roll, success);

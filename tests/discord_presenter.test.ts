@@ -103,3 +103,25 @@ describe("formatComparisons", () => {
 		);
 	});
 });
+
+describe("tree rendering edge cases", () => {
+	it("counts exploding successes", () => {
+		const res = core.roll("4d6!>>4")!;
+		const line = res.rolls![0].present(
+			new core.DiscordPresenter({ explodingSuccess: res.explodingSuccess })
+		);
+		expect(line.startsWith("`4d6!>>4` ⟶")).toBe(true);
+		expect(line.endsWith(`= \` [${res.total}] \``)).toBe(true);
+	});
+
+	it("keeps segments aligned with sorted shared results", () => {
+		const res = core.roll("1d20sd;&+1;&-30")!;
+		const totals = res.result.split(/; ?/).map((r) => Number(r.split("= ").at(-1)));
+		expect(res.segments!.map((s) => s.total)).toEqual(totals);
+	});
+
+	it("rolls the other segments when the main total is 0", () => {
+		const res = core.roll("1d1-1;&+5")!;
+		expect(res.segments!.map((s) => s.total)).toEqual([0, 5]);
+	});
+});
