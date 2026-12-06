@@ -1,49 +1,31 @@
-import type { Engine } from "random-js";
-import { DiceTypeError } from "../errors";
-import type { Compare, Resultat } from "../interfaces";
-import { roll } from "../roll";
-import type { StatVariables } from "../variables";
+import type { Roll } from "@dice-roller/rpg-dice-roller";
+import type { Compare } from "../interfaces";
 import { canComparisonSucceed } from "./compare";
+import { rolledTotal } from "./roller";
 import { matchComparison } from "./signs";
 
-/** Handles the pity system: rerolls the dice on failure, up to a max count. */
+const MAX_REROLL = 100;
+
+/** Pity system: rerolls a failed roll with the library (same expression, engine and data), up to a max count. */
 export function handlePitySystem(
-	dice: string,
+	diceRoll: Roll,
 	compare: Compare,
-	diceRoll: { total: number; maxTotal: number | null },
-	engine: Engine | null,
-	variables?: StatVariables
-): { rerollCount: number; result?: Resultat } {
-	const maxPossible = diceRoll.maxTotal;
-	const isComparisonPossible =
-		maxPossible === null || canComparisonSucceed(maxPossible, compare);
-
-	if (!isComparisonPossible) {
-		return { rerollCount: 0 };
-	}
-
-	let isFail = matchComparison(compare.sign, diceRoll.total, compare.value);
-	if (isFail) {
-		return { rerollCount: 0 };
-	}
-
-	const maxReroll = 100;
+	maxTotal: number | null
+): { rerollCount: number; roll: Roll } {
+	const succeeded = (roll: Roll) =>
+		roll.result.type === "comparison"
+			? roll.result.value === 1
+			: matchComparison(compare.sign, rolledTotal(roll), compare.value);
+	if (
+		(maxTotal !== null && !canComparisonSucceed(maxTotal, compare)) ||
+		succeeded(diceRoll)
+	)
+		return { rerollCount: 0, roll: diceRoll };
+	let roll = diceRoll;
 	let rerollCount = 0;
-	let res: Resultat | undefined;
-
-	while (!isFail && rerollCount < maxReroll) {
-		try {
-			res = roll(dice, engine, false, undefined, undefined, variables);
-		} catch (error) {
-			throw new DiceTypeError(dice, "roll", error);
-		}
+	while (!succeeded(roll) && rerollCount < MAX_REROLL) {
+		roll = roll.reroll();
 		rerollCount++;
-		if (res && res.total !== undefined) {
-			isFail = matchComparison(compare.sign, res.total, compare.value);
-		}
 	}
-
-	if (!res?.result.length) throw new DiceTypeError(dice, "empty_dice");
-
-	return { rerollCount, result: res };
+	return { rerollCount, roll };
 }

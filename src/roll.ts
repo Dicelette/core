@@ -164,27 +164,16 @@ function rollDice(
 	}
 
 	let rerollCount = 0;
-	let pityResult: Resultat | undefined;
 	if (pity && compare) {
-		const pityData = handlePitySystem(
-			diceWithoutComment,
-			compare,
-			{ total: rolledTotal(diceRoll), maxTotal: bounds?.maxTotal ?? null },
-			engine,
-			variables
-		);
+		const pityData = handlePitySystem(diceRoll, compare, bounds?.maxTotal ?? null);
 		rerollCount = pityData.rerollCount;
-		pityResult = pityData.result;
-		if (pityResult) {
-			return {
-				...pityResult,
-				dice: prepared.isSimpleCurly ? finalDiceDisplay : processedDice,
-				comment: resolvedComment,
-				compare,
-				modifier: modificator,
-				pityLogs: rerollCount,
-				trivial: pityResult.trivial ?? (compare?.trivial ? true : undefined),
-			};
+		if (rerollCount > 0) {
+			diceRoll = pityData.roll;
+			if (compared && comparison)
+				compare = {
+					...treeCompare(diceRoll, comparison, variables),
+					trivial: compare.trivial,
+				};
 		}
 	}
 
@@ -251,7 +240,20 @@ function rollComparison(
 		return undefined;
 	}
 	if (comparisonRoll.result.type !== "comparison") return undefined;
-	const right = comparisonRoll.result.right;
+	return {
+		roll: comparisonRoll,
+		compare: treeCompare(comparisonRoll, comparison, variables),
+	};
+}
+
+/** `Resultat.compare` read from the right side of a library comparison. */
+function treeCompare(
+	roll: Roll,
+	{ sign, expression }: NonNullable<ReturnType<typeof extractComparison>>,
+	variables?: StatVariables
+): ComparedValue {
+	if (roll.result.type !== "comparison") throw new DiceTypeError(expression, "roll");
+	const right = roll.result.right;
 	const compare: ComparedValue = { sign, value: right.value };
 	if (collectPools(right).length) {
 		compare.originalDice = expression;
@@ -260,7 +262,7 @@ function rollComparison(
 			expression
 		);
 	} else if (!isNumber(expression)) compare.rollValue = expression;
-	return { roll: comparisonRoll, compare };
+	return compare;
 }
 
 function sharedRolls(
