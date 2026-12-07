@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as core from "../src";
 import { SIGN_REGEX_SPACE } from "../src";
 import { getCompare } from "../src/dice/compare";
 
@@ -105,5 +106,17 @@ describe("getCompare — ReDoS regression (catastrophic backtracking guard)", ()
 		compareOf(malicious);
 		const elapsed = performance.now() - start;
 		expect(elapsed).toBeLessThan(200);
+	});
+});
+
+describe("library compare points", () => {
+	it("keeps a sign after a modifier for the library", () => {
+		expect(core.roll("1d20cs>15")?.compare).toBeUndefined();
+		expect(core.roll("4d6>4f<3")?.compare).toBeUndefined();
+		expect(core.roll("1d20cs>19>=15")?.compare).toMatchObject({ sign: ">=", value: 15 });
+	});
+
+	it("rejects a failure point without its comparison", () => {
+		expect(() => core.roll("4d6>4f")).toThrow();
 	});
 });

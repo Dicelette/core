@@ -7,7 +7,7 @@ import {
 	SIGN_REGEX,
 	SIGN_REGEX_SPACE,
 } from "../interfaces";
-import { TARGET_SUCCESS } from "../interfaces/constant";
+import { COMPARE_POINT_MODIFIER, TARGET_SUCCESS } from "../interfaces/constant";
 import { roll } from "../roll";
 import { isNumber } from "../utils";
 
@@ -85,7 +85,11 @@ export function isDiceletteComparison(
 ): boolean {
 	const before = dice.slice(0, compareRegex.index);
 	const depth = (before.match(/\(/g)?.length ?? 0) - (before.match(/\)/g)?.length ?? 0);
-	return depth === 0 && !/[<>=:?]/.test(compareRegex[2]);
+	return (
+		depth === 0 &&
+		!/[<>=:?]/.test(compareRegex[2]) &&
+		!COMPARE_POINT_MODIFIER.test(compareRegex[2])
+	);
 }
 
 /** Splits the main comparison (`1d20+3>=45+40`) without rolling it; undefined for target-success counting. */

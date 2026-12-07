@@ -153,7 +153,7 @@ describe("counted comparison", () => {
 		const line = res.rolls![0].present(
 			new core.DiscordPresenter({ countedCompare: { sign: ">=", value: 10 } })
 		);
-		expect(line).toBe(`\`1d20+3>=10\` ⟶ \`[${res.total! - 3}×]+3\` = \` [1] \``);
+		expect(line).toBe(`\`1d20+3>=10\` ⟶ \`[${res.total! - 3}✓]+3\` = \` [1] \``);
 	});
 });
 
@@ -171,5 +171,23 @@ describe("format function", () => {
 		expect(line).toBe("custom");
 		expect(seen[0].notation).toBe("`1d20+3`");
 		expect(seen[0].total).toMatch(/^` \[\d+\] `$/);
+		expect(seen[0].dice).toMatch(/^`\[\d+\]`$/);
+	});
+});
+
+describe("Discord flags", () => {
+	const details = (dice: string) =>
+		core.roll(dice)!.rolls![0].present(new core.DiscordPresenter());
+
+	it("strikes dropped dice through", () => {
+		const line = details("4d6kh2");
+		expect(line.match(/\d̶/g)).toHaveLength(2);
+		expect(line).not.toMatch(/\dd[,\]]/);
+	});
+
+	it("uses markdown-safe critical and target markers", () => {
+		expect(details("1d20cs>=1")).toMatch(/\[\d+▲\]/);
+		expect(details("1d20cf>=1")).toMatch(/\[\d+▼\]/);
+		expect(details("2d6>=1f<1")).toMatch(/\[\d✓, \d✓\]/);
 	});
 });

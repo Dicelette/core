@@ -5,6 +5,7 @@ import {
 	DICE_NOTATION,
 	FORMULA_BLOCK,
 	REMOVER_PATTERN,
+	TEMPLATE_DOLLAR,
 } from "../interfaces/constant";
 import { roll } from "../roll";
 import { bindStatVariables, type StatVariables } from "../variables";
@@ -52,7 +53,7 @@ export function generateStatsDice(
 	let dice = replaceStatTokens(originalDice, stats, minThreshold, (_, value) =>
 		value.toString()
 	);
-	if (dollarValue) dice = dice.replaceAll("$", dollarValue);
+	if (dollarValue) dice = dice.replaceAll(TEMPLATE_DOLLAR, dollarValue);
 	return replaceFormulaInDice(dice);
 }
 
@@ -69,7 +70,7 @@ export function generateStatsVariables(
 		minThreshold,
 		(key) => `$${key}`
 	);
-	if (dollarValue) dice = dice.replaceAll(/\$(?![\p{L}\p{N}_])/gu, dollarValue);
+	if (dollarValue) dice = dice.replaceAll(TEMPLATE_DOLLAR, dollarValue);
 	return replaceFormulaInDice(bindStatVariables(dice, variables));
 }
 
@@ -100,13 +101,18 @@ function replaceStatTokens(
 			if (!outsideText) {
 				continue;
 			}
-			const tokenRegex = /(\$?[\p{L}\p{N}_.]+)/gu;
+			const tokenRegex = /(\$\$[\p{L}\p{N}_]+|\$?[\p{L}\p{N}_.]+)/gu;
 			let lastIndex = 0;
 			let tokenMatch: RegExpExecArray | null;
 			// biome-ignore lint/suspicious/noAssignInExpressions: best way to regex in a loop
 			while ((tokenMatch = tokenRegex.exec(outsideText)) !== null) {
 				result += outsideText.slice(lastIndex, tokenMatch.index);
 				const token = tokenMatch[0];
+				if (token.startsWith("$$")) {
+					result += token;
+					lastIndex = tokenRegex.lastIndex;
+					continue;
+				}
 				const tokenHasDollar = token.startsWith("$");
 				const tokenForCompare = tokenHasDollar ? token.slice(1) : token;
 				const tokenStd = tokenForCompare.standardize();

@@ -113,4 +113,12 @@ describe("stat variables", () => {
 		);
 		expect(result?.result).toMatch(/^1d20\+3: \[\d+\]\+3 = \d+$/);
 	});
+
+	it("leaves library built-ins ($$value) alone", () => {
+		const dice = "4d6map($$value*$$index)+$";
+		expect(core.generateStatsVariables(dice, variables, 0.6, "5")).toBe(
+			"4d6map($$value*$$index)+5"
+		);
+		expect(core.verifyStatMatcherPattern("4d6map($$value*2)")).toBe("4d6map($$value*2)");
+	});
 });

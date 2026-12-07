@@ -6,7 +6,11 @@ import {
 } from "@dice-roller/rpg-dice-roller";
 import type { Engine } from "random-js";
 import { DEFAULT_ENGINE } from "../engine";
-import { NOTATION_PATTERN, SHARED_VARIABLE } from "../interfaces/constant";
+import {
+	NOTATION_PATTERN,
+	SHARED_VARIABLE,
+	TEXT_FLAG_SYMBOLS,
+} from "../interfaces/constant";
 import { labelStatVariables, type StatVariables } from "../variables";
 
 type AnyRoll = Roll<unknown, "sync" | "async">;
@@ -14,8 +18,11 @@ type AnyRoll = Roll<unknown, "sync" | "async">;
 /** Text output parsed downstream by the bot: keeps v5 critical markers, drops `{}` and `sa`/`sd`.
  * Variables show their original stat name in the notation and their value in the result. */
 export class DicelettePresenter extends presenters.TextPresenter {
-	constructor(protected readonly labels: Record<string, string> = {}) {
-		super({ flagSymbols: { "critical-success": "**", "critical-failure": "__" } });
+	constructor(
+		protected readonly labels: Record<string, string> = {},
+		flagSymbols: presenters.TextPresenterOptions["flagSymbols"] = TEXT_FLAG_SYMBOLS
+	) {
+		super({ flagSymbols });
 	}
 
 	protected notation(roll: AnyRoll): string {

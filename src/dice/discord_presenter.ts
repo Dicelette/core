@@ -1,10 +1,12 @@
 import { ast, type Roll, type results } from "@dice-roller/rpg-dice-roller";
 import type { Compare, ComparedValue } from "../interfaces";
 import {
+	DISCORD_FLAG_SYMBOLS,
 	DISPLAY_SIGN,
 	FAILED_SIGN,
 	NOTATION_PATTERN,
 	ROLL_FORMAT,
+	STRIKETHROUGH,
 	TEMPLATE_PLACEHOLDER,
 } from "../interfaces/constant";
 import { countExplodingSuccesses, type ExplodingSuccess } from "./exploding";
@@ -19,8 +21,9 @@ export interface ShownComparison {
 	label?: string;
 }
 
+/** `dice` holds the rolled dice alone (`[17]` for `1d20+3`), `details` the whole computation. */
 export type RollValues = Record<
-	"verdict" | "notation" | "details" | "total",
+	"verdict" | "notation" | "details" | "dice" | "total",
 	string | undefined
 >;
 
@@ -159,7 +162,7 @@ export class DiscordPresenter extends DicelettePresenter {
 	readonly #counted?: Compare;
 
 	constructor(options: DiscordPresenterOptions = {}) {
-		super(options.labels);
+		super(options.labels, DISCORD_FLAG_SYMBOLS);
 		this.#comparisons = options.comparisons;
 		this.#compare = options.compare ?? options.comparisons?.[0]?.compare;
 		this.#joiner = options.joiner;
@@ -187,17 +190,25 @@ export class DiscordPresenter extends DicelettePresenter {
 				)
 			: this.notation(roll);
 		const counted = this.#counted;
+		const details = code(this.visit(mainResult(roll.result)));
+		const dice = code(
+			collectPools(mainResult(roll.result))
+				.map((pool) => this.visit(pool))
+				.join(" ")
+		);
 		if (counted)
 			return this.render({
 				verdict: undefined,
 				notation: code(`${written}${counted.sign}${counted.value}`),
-				details: code(this.visit(mainResult(roll.result))),
+				details,
+				dice,
 				total: `\` [${matchComparison(counted.sign, total, counted.value) ? 1 : 0}] \``,
 			});
 		return this.render({
 			verdict: this.#verdict?.(roll, success),
 			notation: `${code(written)}${resolved ? ` | ${code(resolved)}` : ""}`,
-			details: code(this.visit(mainResult(roll.result))),
+			details,
+			dice,
 			total: this.#total?.(roll) ?? this.total(total, compare),
 		});
 	}
@@ -207,13 +218,18 @@ export class DiscordPresenter extends DicelettePresenter {
 		return typeof format === "function" ? format(values) : renderTemplate(format, values);
 	}
 
-	/** Marks the dice that pass a counted comparison on their own, like pool successes. */
+	/** Strikes dropped dice through and marks the dice that pass a counted comparison, like pool successes. */
 	protected override die(result: results.DieResult, pool: results.PoolResult): string {
-		const die = super.die(result, pool);
+		let die = super.die(result, pool);
 		const counted = this.#counted;
-		if (!counted || !matchComparison(counted.sign, result.value, counted.value))
-			return die;
-		return die.replace(/^(-?\d+)/, "$1*");
+		if (counted && matchComparison(counted.sign, result.value, counted.value))
+			die = die.replace(/^(-?\d+)/, `$1${DISCORD_FLAG_SYMBOLS["target-success"]}`);
+		return result.flags.includes("drop") ? die.replace(/^-?[\d.]+/, strike) : die;
+	}
+
+	protected override member(member: results.GroupMemberResult): string {
+		const text = super.member(member);
+		return member.flags.includes("drop") ? strike(text) : text;
 	}
 
 	private total(total: number, compare?: Compare): string {
@@ -221,6 +237,10 @@ export class DiscordPresenter extends DicelettePresenter {
 		if (!comparisons?.length) return `\` [${total}] \``;
 		return formatComparisons(total, comparisons, this.#joiner);
 	}
+}
+
+function strike(text: string) {
+	return [...text].map((char) => `${char}${STRIKETHROUGH}`).join("");
 }
 
 function code(text: string) {

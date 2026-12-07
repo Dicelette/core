@@ -1,10 +1,12 @@
 /** biome-ignore-all lint/style/useNamingConvention: <explanation> */
 export const COMMENT_REGEX = /\s+(#|\/{2}|\[|\/\*)(?<comment>.*)/gi;
+const POINT_MODIFIER = "[\\d)}](?:cs|cf|ro|r|f|uo|u)";
+/** Modifiers taking a compare point (`cs>19`, `>4f<3`, `r<2`): a sign right after them belongs to the library. */
+export const COMPARE_POINT_MODIFIER = new RegExp(`${POINT_MODIFIER}$`);
+const SIGNS = `(?<!${POINT_MODIFIER})(?:==|!=|(?<![!<>])>=|(?<![!<>])<=|(?<!!)(?<![<>])>|(?<!!)(?<![<>])<|(?<!!)(?<![<>])=)`;
 // Matches comparison operators, excluding explosive-dice signs like !>, !<, !>=, !<= (but not !=)
-export const SIGN_REGEX =
-	/==|!=|(?<![!<>])>=|(?<![!<>])<=|(?<!!)(?<![<>])>|(?<!!)(?<![<>])<|(?<!!)(?<![<>])=/;
-export const SIGN_REGEX_SPACE =
-	/(==|!=|(?<![!<>])>=|(?<![!<>])<=|(?<!!)(?<![<>])>|(?<!!)(?<![<>])<|(?<!!)(?<![<>])=)(\S+)/;
+export const SIGN_REGEX = new RegExp(SIGNS);
+export const SIGN_REGEX_SPACE = new RegExp(`(${SIGNS})(\\S+)`);
 
 export const SYMBOL_DICE = "&";
 
@@ -20,14 +22,16 @@ export const REMOVER_PATTERN = {
 	EXP_REMOVER: /\{exp(.*?)\}/g,
 	SIGN_REMOVER: /([><=]|!=)+.*$/,
 	STAT_COMMENTS_REMOVER: /%%.*%%/,
-	STAT_MATCHER: /\(?\$([\p{L}\p{M}_.][\p{L}\p{M}0-9_.]*)\)?/giu,
+	STAT_MATCHER: /\(?(?<!\$)\$([\p{L}\p{M}_.][\p{L}\p{M}0-9_.]*)\)?/giu,
 } as const;
 export const DETECT_CRITICAL_ALL = /(\{\*?c[fs]:)((?:[<>=]|!=)+)(.+?)\}$/i;
 
 /** Variable standing for the main roll in shared segments (`&`). */
 export const SHARED_VARIABLE = "_shared";
 /** Library variable reference: `$key`. */
-export const VARIABLE_PATTERN = /\$([a-zA-Z_][a-zA-Z0-9_]*)/g;
+export const VARIABLE_PATTERN = /(?<!\$)\$([a-zA-Z_][a-zA-Z0-9_]*)/g;
+/** Template `$` (the rolled stat value), not a `$stat` or `$$builtin` reference. */
+export const TEMPLATE_DOLLAR = /(?<!\$)\$(?![\p{L}\p{N}_$])/gu;
 /** Plain dice notation inside a formula (`1d6`, `d20`). */
 export const DICE_NOTATION = /\b\d*d\d+\b/gi;
 /** `{{formula}}` block, evaluated before rolling; allows one level of nested braces (`{cs:…}`). */
@@ -60,6 +64,22 @@ export const FAILED_SIGN: Record<string, string> = {
 	"!=": "==",
 	"==": "!=",
 };
+
+/** v5 critical markers of the text result. */
+export const TEXT_FLAG_SYMBOLS = {
+	"critical-success": "**",
+	"critical-failure": "__",
+} as const;
+/** Discord die flags: markdown-safe, and distinct from `**` (power) and `*` (product). */
+export const DISCORD_FLAG_SYMBOLS = {
+	"critical-success": "▲",
+	"critical-failure": "▼",
+	"target-success": "✓",
+	"target-failure": "✗",
+	drop: "",
+} as const;
+/** Combining long stroke, striking a dropped die through (`5̶`). */
+export const STRIKETHROUGH = "\u0336";
 
 /** Default roll line of the Discord presenter; an empty part drops the separator after it. */
 export const ROLL_FORMAT = "{{verdict}} — {{notation}} ⟶ {{details}} = {{total}}";
