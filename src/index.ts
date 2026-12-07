@@ -11,6 +11,7 @@ export {
 	mainResult,
 	matchComparison,
 	naturalDice,
+	type RollValues,
 	renderTemplate,
 	resolvedNotation,
 	rolledTotal,

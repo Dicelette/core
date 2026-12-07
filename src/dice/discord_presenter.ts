@@ -19,6 +19,11 @@ export interface ShownComparison {
 	label?: string;
 }
 
+export type RollValues = Record<
+	"verdict" | "notation" | "details" | "total",
+	string | undefined
+>;
+
 export interface DiscordPresenterOptions {
 	/** Variable labels, from `StatVariables.labels`. */
 	labels?: Record<string, string>;
@@ -27,8 +32,9 @@ export interface DiscordPresenterOptions {
 	comparisons?: ShownComparison[];
 	/** Joins the chained comparisons. */
 	joiner?: string;
-	/** Line template, with `{{verdict}}`, `{{notation}}`, `{{details}}` and `{{total}}`. */
-	format?: string;
+	/** Line template, with `{{verdict}}`, `{{notation}}`, `{{details}}` and `{{total}}`,
+	 * or a function rendering these values itself. */
+	format?: string | ((values: RollValues) => string);
 	/** Shows the comparison as a 0/1 success count, from `Resultat.countedCompare`. */
 	countedCompare?: Compare;
 	/** Counts successes instead of summing, from `Resultat.explodingSuccess`. */
@@ -149,7 +155,7 @@ export class DiscordPresenter extends DicelettePresenter {
 	readonly #explodingSuccess?: ExplodingSuccess;
 	readonly #verdict?: DiscordPresenterOptions["verdict"];
 	readonly #total?: DiscordPresenterOptions["total"];
-	readonly #format: string;
+	readonly #format: NonNullable<DiscordPresenterOptions["format"]>;
 	readonly #counted?: Compare;
 
 	constructor(options: DiscordPresenterOptions = {}) {
@@ -182,17 +188,23 @@ export class DiscordPresenter extends DicelettePresenter {
 			: this.notation(roll);
 		const counted = this.#counted;
 		if (counted)
-			return renderTemplate(this.#format, {
+			return this.render({
+				verdict: undefined,
 				notation: code(`${written}${counted.sign}${counted.value}`),
 				details: code(this.visit(mainResult(roll.result))),
 				total: `\` [${matchComparison(counted.sign, total, counted.value) ? 1 : 0}] \``,
 			});
-		return renderTemplate(this.#format, {
+		return this.render({
 			verdict: this.#verdict?.(roll, success),
 			notation: `${code(written)}${resolved ? ` | ${code(resolved)}` : ""}`,
 			details: code(this.visit(mainResult(roll.result))),
 			total: this.#total?.(roll) ?? this.total(total, compare),
 		});
+	}
+
+	private render(values: RollValues): string {
+		const format = this.#format;
+		return typeof format === "function" ? format(values) : renderTemplate(format, values);
 	}
 
 	/** Marks the dice that pass a counted comparison on their own, like pool successes. */

@@ -156,3 +156,20 @@ describe("counted comparison", () => {
 		expect(line).toBe(`\`1d20+3>=10\` ⟶ \`[${res.total! - 3}×]+3\` = \` [1] \``);
 	});
 });
+
+describe("format function", () => {
+	it("receives the line values", () => {
+		const seen: core.RollValues[] = [];
+		const line = core.roll("1d20+3")!.rolls![0].present(
+			new core.DiscordPresenter({
+				format: (values) => {
+					seen.push(values);
+					return "custom";
+				},
+			})
+		);
+		expect(line).toBe("custom");
+		expect(seen[0].notation).toBe("`1d20+3`");
+		expect(seen[0].total).toMatch(/^` \[\d+\] `$/);
+	});
+});
