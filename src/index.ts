@@ -11,10 +11,12 @@ export {
 	mainResult,
 	matchComparison,
 	naturalDice,
+	type RollSummary,
 	type RollValues,
 	renderTemplate,
 	resolvedNotation,
 	rolledTotal,
+	rollSummary,
 	type ShownComparison,
 } from "./dice";
 export * from "./engine";

@@ -1,6 +1,7 @@
 import {
 	presenters,
-	type Roll,
+	Roll,
+	type RollData,
 	Roller,
 	type results,
 } from "@dice-roller/rpg-dice-roller";
@@ -103,6 +104,35 @@ export function mainResult(result: results.ExpressionResult): results.Expression
 /** Total of the rolled side: a comparison roll's own total is only 0 or 1. */
 export function rolledTotal(roll: AnyRoll): number {
 	return roundTotal(mainResult(roll.result).value);
+}
+
+export interface RollSummary {
+	total: number;
+	min: number | null;
+	max: number | null;
+	average: number | null;
+}
+
+/** Total, extrema and expected value of the rolled side, without rolling again. */
+export function rollSummary(roll: AnyRoll): RollSummary {
+	const result = mainResult(roll.result);
+	// Restored data without totals has them computed lazily from the result tree.
+	const side =
+		result === roll.result
+			? roll
+			: new Roll({
+					type: "roll",
+					version: 1,
+					notation: roll.notation,
+					result,
+					total: result.value,
+				} as unknown as RollData);
+	return {
+		total: roundTotal(result.value),
+		min: side.minTotal,
+		max: side.maxTotal,
+		average: side.averageTotal === null ? null : roundTotal(side.averageTotal),
+	};
 }
 
 /** Totals are rounded to 2 decimals, as in v5 (`sqrt(4d6)`). */
