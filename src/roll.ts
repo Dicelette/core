@@ -15,7 +15,6 @@ import {
 	formatComment,
 	getCompare,
 	getModifier,
-	getRollBounds,
 	getSortOrder,
 	handleBulkRolls,
 	handlePitySystem,
@@ -30,6 +29,7 @@ import {
 	replaceUnwantedText,
 	resolvedNotation,
 	rolledTotal,
+	rollSummary,
 	setSortOrder,
 	sortLikeResults,
 	sortSharedResults,
@@ -141,7 +141,6 @@ function rollDice(
 	const diceWithoutComment = setSortOrder(diceBase, sort);
 
 	let diceRoll: Roll;
-	let bounds: Roll | undefined;
 	const compared =
 		comparison && rollComparison(diceWithoutComment, comparison, engine, variables);
 	if (compared) {
@@ -155,18 +154,15 @@ function rollDice(
 		} catch (error) {
 			throw new DiceTypeError(diceWithoutComment, "roll", error);
 		}
-		bounds = diceRoll;
 	}
 
-	if (compare && diceRoll) {
-		bounds ??= createRoller(DEFAULT_ENGINE, variables).roll(diceWithoutComment);
-		const trivial = isTrivialComparison(bounds.maxTotal, bounds.minTotal, compare);
-		compare.trivial = trivial ? true : undefined;
-	}
+	const bounds = compare ? rollSummary(diceRoll) : undefined;
+	if (compare && bounds)
+		compare.trivial = isTrivialComparison(bounds.max, bounds.min, compare) || undefined;
 
 	let rerollCount = 0;
 	if (pity && compare) {
-		const pityData = handlePitySystem(diceRoll, compare, bounds?.maxTotal ?? null);
+		const pityData = handlePitySystem(diceRoll, compare, bounds?.max ?? null);
 		rerollCount = pityData.rerollCount;
 		if (rerollCount > 0) {
 			diceRoll = pityData.roll;
@@ -315,7 +311,6 @@ function sharedRolls(
 	}
 	// diceMain's sort order applies to the whole shared roll
 	const sortFromMain = getSortOrder(diceMain);
-	const rollBounds = getRollBounds(diceMain, engine);
 	let diceResult = roll(diceMain, engine, pity, sort);
 	if (diceResult?.total === undefined) {
 		if (hidden) {
@@ -324,6 +319,11 @@ function sharedRolls(
 		} else return undefined;
 	}
 	if (diceResult?.total === undefined) return undefined;
+	const summary = diceResult.rolls?.[0] && rollSummary(diceResult.rolls[0]);
+	const rollBounds =
+		summary?.min != null && summary.max != null
+			? { min: summary.min, max: summary.max }
+			: undefined;
 
 	// Double-sign exploding: recompute successes from the first segment's output
 	if (explodingSuccessMain && diceResult.result) {

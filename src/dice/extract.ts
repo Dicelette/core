@@ -1,11 +1,8 @@
-import type { Engine } from "random-js";
-import { DEFAULT_ENGINE } from "../engine";
 import { type Modifier, REMOVER_PATTERN, type Sign, SortOrder } from "../interfaces";
 import { replaceFormulaInDice } from "../similarities";
 import { standardizeDice } from "../utils";
 import { calculator } from "./calculator";
 import { type ExplodingSuccess, normalizeExplodingSuccess } from "./exploding";
-import { createRoller } from "./roller";
 
 export function getModifier(dice: string) {
 	const modifier = dice.matchAll(/(\+|-|%|\/|\^|\*|\*{2})(\d+)/gi);
@@ -43,19 +40,6 @@ export function extractValuesFromOutput(output: string): number[] {
 		values.push(...segmentValues);
 	}
 	return values;
-}
-
-export function getRollBounds(
-	dice: string,
-	engine: Engine | null = DEFAULT_ENGINE
-): { min: number; max: number } | undefined {
-	try {
-		const { minTotal, maxTotal } = createRoller(engine).roll(dice);
-		if (minTotal !== null && maxTotal !== null) return { min: minTotal, max: maxTotal };
-	} catch (error) {
-		// Ignore bounds computation errors; trivial detection will simply be skipped
-	}
-	return undefined;
 }
 
 export function setSortOrder(toRoll: string, sort?: SortOrder): string {
