@@ -75,6 +75,8 @@ describe("DiscordPresenter", () => {
 		)!.rolls![0];
 		expect(core.resolvedNotation(qty)).toBe("3d6");
 		expect(core.resolvedNotation(core.roll("2d6")!.rolls![0])).toBeUndefined();
+		const sorted = core.roll("5d(10+2)", undefined, false, core.SortOrder.Descending);
+		expect(core.resolvedNotation(sorted!.rolls![0])).toBe("5d12");
 	});
 });
 

@@ -83,7 +83,9 @@ export function resolvedNotation(roll: AnyRoll): string | undefined {
 	const expression =
 		roll.expression.type === "comparison" ? roll.expression.left : roll.expression;
 	const notation = ast.nodeToNotation(resolve(expression) as ast.ExpressionNode);
-	return notation.replaceAll(NOTATION_PATTERN.IMPLICIT_SINGLE_DIE, "$11d$2");
+	return notation
+		.replaceAll(NOTATION_PATTERN.IMPLICIT_SINGLE_DIE, "$11d$2")
+		.replaceAll(NOTATION_PATTERN.SORT_SUFFIX, "$1");
 }
 
 /** Right side of a comparison, with its computation if any (`45+40 ═ 85`). */
