@@ -9,7 +9,7 @@ import {
 } from "@dice-roller/rpg-dice-roller";
 import type { Engine } from "random-js";
 import { DEFAULT_ENGINE } from "../engine";
-import { SortOrder } from "../interfaces";
+import { type Modifier, type Sign, SortOrder } from "../interfaces";
 import {
 	NOTATION_PATTERN,
 	SHARED_VARIABLE,
@@ -120,6 +120,27 @@ function addSort<T>(value: T, sortNode: ast.SortNode): T {
 	if (node.type === "pool" && !node.modifiers?.some((mod) => mod.name === "sort"))
 		node.modifiers = [...(node.modifiers ?? []), sortNode];
 	return node as T;
+}
+
+/** Constant terms of the rolled side (`+5` in `1d20+5`): their sum when additive, else the last one. */
+export function rollModifier(roll: AnyRoll): Modifier | undefined {
+	const terms: [Sign, number][] = [];
+	let node = mainResult(roll.result);
+	while (node.type === "binary") {
+		if (node.right.type === "number" || node.right.type === "reference")
+			terms.unshift([node.node.op as Sign, node.right.value]);
+		node = node.left;
+	}
+	if (!terms.length) return undefined;
+	if (terms.some(([sign]) => sign !== "+" && sign !== "-")) {
+		const [sign, value] = terms[terms.length - 1];
+		return { sign, value };
+	}
+	const net = terms.reduce(
+		(sum, [sign, value]) => sum + (sign === "-" ? -value : value),
+		0
+	);
+	return { sign: net < 0 ? "-" : "+", value: Math.abs(net) };
 }
 
 /** The rolled side of the main comparison (`1d20+3` in `1d20+3 >= 12`), or the whole result. */

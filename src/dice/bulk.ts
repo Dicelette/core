@@ -1,4 +1,3 @@
-import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
 import { DiceTypeError } from "../errors";
 import type { Compare, ComparedValue, Resultat, SortOrder } from "../interfaces";
@@ -6,14 +5,10 @@ import { MAX_BULK_DICE, SIGN_REGEX, SIGN_REGEX_SPACE } from "../interfaces/const
 import { isNumber, splitDiceComment } from "../utils";
 import { inlineStatVariables, type StatVariables } from "../variables";
 import { isTrivialComparison } from "./compare";
-import {
-	countExplodingSuccesses,
-	EXPLODING_SUCCESS_REGEX,
-	type ExplodingSuccess,
-} from "./exploding";
-import { extractValuesFromOutput, getModifier, getSortOrder } from "./extract";
-import { replaceUnwantedText } from "./replace";
-import { createRoller, notationLabels, rollSorted } from "./roller";
+import { countExplodingSuccesses, type ExplodingSuccess } from "./exploding";
+import { getSortOrder } from "./extract";
+import { sortByTotals } from "./replace";
+import { createRoller, notationLabels, rollModifier, rollSorted } from "./roller";
 import { matchComparison } from "./signs";
 
 /** Handles bulk rolls (`N#dice`). */
@@ -29,7 +24,11 @@ export function handleBulkRolls(
 	variables?: StatVariables
 ): Resultat {
 	const bulkProcessContent = isCurlyBulk ? bulkContent : dice;
-	const diceArray = bulkProcessContent.split("#");
+	const hash = bulkProcessContent.indexOf("#");
+	const diceArray = [
+		bulkProcessContent.slice(0, hash),
+		bulkProcessContent.slice(hash + 1),
+	];
 	if (!isNumber(diceArray[0])) {
 		throw new DiceTypeError(dice, "bulk_number");
 	}
@@ -96,14 +95,17 @@ export function handleBulkRolls(
 	}
 
 	const finalDice = isCurlyBulk ? `{${diceToRoll}}` : diceToRoll;
-	const modificator = getModifier(inlineStatVariables(dice, variables));
 
 	return {
 		dice: finalDice,
-		result: replaceUnwantedText(roller.present(), sort),
+		result: sortByTotals(
+			roller.history.rolls.map((rolled) => rolled.present()),
+			roller.history.rolls.map((rolled) => rolled.total),
+			sort
+		).join("; "),
 		comment: comments,
 		compare: compare ? compare : undefined,
-		modifier: modificator,
+		modifier: firstModifier(roller),
 		total: roller.history.total,
 		rolls: roller.history.rolls,
 		labels: notationLabels(variables),
@@ -126,6 +128,7 @@ function handleBulkRollsWithComparison(
 	variables?: StatVariables
 ): Resultat {
 	const results: string[] = [];
+	const totals: number[] = [];
 	let successCount = 0;
 	const roller = createRoller(engine, variables);
 	let trivialComparisonDetected = false;
@@ -170,62 +173,24 @@ function handleBulkRollsWithComparison(
 				);
 				successCount += successesForRoll;
 
-				let formattedRollOutput = rollOutput
+				const formattedRollOutput = rollOutput
 					.replace(explodingSuccess.normalizedSegment, explodingSuccess.originalSegment)
 					.replace(/=\s*-?\d+(?:\.\d+)?$/, `= ${successesForRoll}`);
-				formattedRollOutput = formatOutput(formattedRollOutput, false);
-				results.push(formattedRollOutput);
+				results.push(formatOutput(formattedRollOutput, false));
+				totals.push(successesForRoll);
 			} else {
-				const rollTotal = rollInstance.total;
-				const isSuccess = evaluate(
-					`${rollTotal}${activeCompare.sign}${activeCompare.value}`
+				const isSuccess = matchComparison(
+					activeCompare.sign,
+					rollInstance.total,
+					activeCompare.value
 				);
 
 				if (isSuccess) successCount++;
 				results.push(formatOutput(rollOutput, isSuccess));
+				totals.push(rollInstance.total);
 			}
 		} catch (error) {
 			throw new DiceTypeError(diceToRoll, "roll", error);
-		}
-	}
-
-	if (explodingSuccess) {
-		const signSource = explodingSuccess?.originalDice ?? diceDisplay;
-		const explodingMatch = signSource.match(EXPLODING_SUCCESS_REGEX);
-		if (explodingMatch) {
-			const [, doubledSignRaw, valueStr] = explodingMatch;
-			let doubledSign: string;
-			if (doubledSignRaw === "!!==") doubledSign = "==";
-			else if (doubledSignRaw === "!==") doubledSign = "!==";
-			else doubledSign = doubledSignRaw.replace(/^!/, "");
-
-			const signMap: Record<string, Compare["sign"]> = {
-				">>": ">",
-				"<<": "<",
-				">=": ">=",
-				"<=": "<=",
-				"==": "=",
-				"!==": "!=",
-				"!!==": "=",
-			};
-			const mappedSign = signMap[doubledSign];
-			const mappedValue = Number.parseFloat(valueStr);
-
-			if (mappedSign && !Number.isNaN(mappedValue)) {
-				const resultsString = replaceUnwantedText(results.join("; "));
-				const flatValues = resultsString
-					.split(";")
-					.flatMap((segment) => extractValuesFromOutput(segment));
-
-				if (mappedSign === "!=") {
-					const equalsCount = flatValues.filter((val) => val === mappedValue).length;
-					successCount = flatValues.length - equalsCount;
-				} else {
-					successCount = flatValues.filter((val) =>
-						matchComparison(mappedSign, val, mappedValue)
-					).length;
-				}
-			}
 		}
 	}
 
@@ -235,27 +200,22 @@ function handleBulkRollsWithComparison(
 		? `{${diceToRoll}${curlyCompare?.sign}${curlyCompare?.value}}`
 		: diceToRoll;
 
-	const resultOutput = replaceUnwantedText(results.join("; "), sort);
-	const finalTotal = explodingSuccess
-		? resultOutput
-				.split(";")
-				.flatMap((segment) => extractValuesFromOutput(segment))
-				.filter((val) =>
-					matchComparison(explodingSuccess.sign, val, explodingSuccess.value)
-				).length
-		: successCount;
-
-	const modificator = getModifier(inlineStatVariables(diceDisplay, variables));
+	const resultOutput = sortByTotals(results, totals, sort).join("; ");
 
 	return {
 		dice: explodingSuccess ? diceDisplay : finalDice,
 		result: resultOutput,
 		comment: comments,
 		compare: isCurlyBulk ? undefined : compare,
-		modifier: modificator,
-		total: finalTotal,
+		modifier: firstModifier(roller),
+		total: successCount,
 		trivial: trivialComparisonDetected ? true : undefined,
 		rolls: roller.history.rolls,
 		labels: notationLabels(variables),
 	};
+}
+
+function firstModifier(roller: ReturnType<typeof createRoller>) {
+	const [first] = roller.history.rolls;
+	return first && rollModifier(first);
 }

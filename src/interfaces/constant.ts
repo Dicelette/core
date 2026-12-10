@@ -40,6 +40,9 @@ export const FORMULA_BLOCK = /\{\{((?:[^{}]|\{[^{}]*\})*)\}\}/g;
 export const TARGET_SUCCESS =
 	/((\{[^}]*,[^}]*\}|([><=!]+\d+f))([><=]|!=)+\d+\}?)|\{[^}]*(([><=]|!=)+)[^}]*\}/;
 
+/** `3#1d20`: the bulk count only starts a formula; a later `#2` is a matching-set size (`cs#2`). */
+export const BULK_PREFIX = /^\s*\d+#/;
+
 export const NOTATION_PATTERN = {
 	/** Group braces, but not custom dice faces (`d{1,1,2,5}`). */
 	CURLY_BRACES: /d\{[^}]*\}|[{}]/g,

@@ -229,3 +229,44 @@ describe("sort order", () => {
 		expect(pool).toEqual([...pool].sort((a, b) => b - a));
 	});
 });
+
+describe("read from the roll tree", () => {
+	it("gives the constant modifier", () => {
+		expect(core.roll("1d20+5")?.modifier).toEqual({ sign: "+", value: 5 });
+		expect(core.roll("1d20+2-5")?.modifier).toEqual({ sign: "-", value: 3 });
+		expect(core.roll("2d6*2")?.modifier).toEqual({ sign: "*", value: 2 });
+		expect(core.roll("2d6+3>=15")?.modifier).toEqual({ sign: "+", value: 3 });
+		expect(core.roll("1d20")?.modifier).toBeUndefined();
+	});
+
+	it("sorts bulk results by total", () => {
+		const totals = (result?: string) =>
+			[...(result ?? "").matchAll(/= (\d+)/g)].map((m) => Number(m[1]));
+		const asc = totals(
+			core.roll("6#1d20", undefined, false, core.SortOrder.Ascending)?.result
+		);
+		expect(asc).toEqual([...asc].sort((a, b) => b - a));
+		const desc = totals(
+			core.roll("6#1d20>=10", undefined, false, core.SortOrder.Descending)?.result
+		);
+		expect(desc).toEqual([...desc].sort((a, b) => a - b));
+	});
+
+	it("counts exploding successes on the tree", () => {
+		const result = core.roll("3#4d10!>>8");
+		const perRoll = [...(result?.result ?? "").matchAll(/= (\d+)/g)].map((m) =>
+			Number(m[1])
+		);
+		expect(result?.total).toBe(perRoll.reduce((a, b) => a + b, 0));
+	});
+});
+
+describe("matching sets (#N)", () => {
+	it("keeps a set size after a compare point, outside a bulk count", () => {
+		for (const dice of ["6d10cs=10#2", "6d10cf=1#2", "6d10>=6=10:2#2", "6d10cs#2 # note"])
+			expect(core.roll(dice)?.dice).toBe(dice);
+		const bulk = core.roll("3#6d10cs=10#2");
+		expect(bulk?.dice).toBe("6d10cs=10#2");
+		expect(bulk?.rolls).toHaveLength(3);
+	});
+});

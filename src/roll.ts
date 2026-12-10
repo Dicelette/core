@@ -10,11 +10,9 @@ import {
 	DicelettePresenter,
 	type ExplodingSuccess,
 	extractComparison,
-	extractValuesFromOutput,
 	fixParenthesis,
 	formatComment,
 	getCompare,
-	getModifier,
 	getSortOrder,
 	handleBulkRolls,
 	handlePitySystem,
@@ -26,13 +24,12 @@ import {
 	notationLabels,
 	prepareDice,
 	replaceText,
-	replaceUnwantedText,
 	resolvedNotation,
 	rolledTotal,
+	rollModifier,
 	rollSorted,
 	rollSummary,
-	sortLikeResults,
-	sortSharedResults,
+	sortByTotals,
 } from "./dice";
 import { DEFAULT_ENGINE } from "./engine";
 import { DiceTypeError } from "./errors";
@@ -46,7 +43,7 @@ import {
 	SortOrder,
 	SYMBOL_DICE,
 } from "./interfaces";
-import { COMMENT_REGEX, SHARED_VARIABLE } from "./interfaces/constant";
+import { BULK_PREFIX, COMMENT_REGEX, SHARED_VARIABLE } from "./interfaces/constant";
 import { isNumber, splitDiceComment } from "./utils";
 import { bindStatVariables, inlineStatVariables, type StatVariables } from "./variables";
 
@@ -91,11 +88,10 @@ function rollDice(
 	}
 
 	let processedDice = fixParenthesis(prepared.dice);
-	const modificator = getModifier(inlineStatVariables(processedDice, variables));
 
 	// Must extract compare before rolling; skip for curly bulk rolls
 	const compareRegex = processedDice.match(SIGN_REGEX_SPACE);
-	const isBulk = /\d+?#(.*)/.test(
+	const isBulk = BULK_PREFIX.test(
 		prepared.isCurlyBulk ? prepared.bulkContent : processedDice
 	);
 	let compare: ComparedValue | undefined;
@@ -174,7 +170,7 @@ function rollDice(
 		}
 	}
 
-	let resultOutput = replaceUnwantedText(diceRoll.present(), sort);
+	let resultOutput = diceRoll.present();
 
 	if (prepared.explodingSuccess) {
 		const successes = countExplodingSuccesses(
@@ -196,7 +192,7 @@ function rollDice(
 			result: resultOutput,
 			comment: resolvedComment,
 			compare: compare ? compare : undefined,
-			modifier: modificator,
+			modifier: rollModifier(diceRoll),
 			total: successes,
 			pityLogs: rerollCount > 0 ? rerollCount : undefined,
 			trivial: compare?.trivial ? true : undefined,
@@ -211,7 +207,7 @@ function rollDice(
 		result: resultOutput,
 		comment: resolvedComment,
 		compare: compare ? compare : undefined,
-		modifier: modificator,
+		modifier: rollModifier(diceRoll),
 		total: rolledTotal(diceRoll),
 		pityLogs: rerollCount > 0 ? rerollCount : undefined,
 		trivial: compare?.trivial ? true : undefined,
@@ -283,7 +279,7 @@ function sharedRolls(
 		// Normalize for internal processing; original is kept separately for display
 		dice = dice.replace(explodingSuccessMain.originalSegment, "!");
 	}
-	if (dice.match(/\d+?#(.*?)/))
+	if (dice.split(";").some((segment) => BULK_PREFIX.test(segment)))
 		throw new DiceTypeError(
 			dice,
 			"noBulkRoll",
@@ -328,13 +324,14 @@ function sharedRolls(
 			? { min: summary.min, max: summary.max }
 			: undefined;
 
-	// Double-sign exploding: recompute successes from the first segment's output
-	if (explodingSuccessMain && diceResult.result) {
-		const values = extractValuesFromOutput(diceResult.result);
-		diceResult.total = values.filter((v) =>
-			matchComparison(explodingSuccessMain!.sign, v, explodingSuccessMain!.value)
-		).length;
-	}
+	// Double-sign exploding: the segment total is its number of successes
+	const mainRollTree = diceResult.rolls?.[0];
+	if (explodingSuccessMain && mainRollTree)
+		diceResult.total = countExplodingSuccesses(
+			mainRollTree,
+			explodingSuccessMain.sign,
+			explodingSuccessMain.value
+		);
 	let aggregatedCompare = diceResult.compare;
 	let hasTrivialComparison = diceResult.compare?.trivial === true;
 	results.push(`※ ${comments}${diceResult.result}`);
@@ -479,10 +476,15 @@ function sharedRolls(
 		results.shift();
 		segments.shift();
 	}
+	const sortedShared = sortByTotals(
+		results.map((text, i) => [text, segments[i]] as const),
+		segments.map((segment) => segment.total),
+		sortFromMain
+	);
 	return {
 		dice: displayDice,
-		result: sortSharedResults(results.join(";"), sortFromMain),
-		segments: sortLikeResults(results, segments, sortFromMain),
+		result: sortedShared.map(([text]) => text).join(sortFromMain ? "; " : ";"),
+		segments: sortedShared.map(([, segment]) => segment),
 		labels: { [SHARED_VARIABLE]: sharedLabel },
 		explodingSuccess: hidden ? undefined : explodingSuccessMain,
 		comment: mainComment,
