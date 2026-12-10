@@ -29,8 +29,8 @@ import {
 	replaceUnwantedText,
 	resolvedNotation,
 	rolledTotal,
+	rollSorted,
 	rollSummary,
-	setSortOrder,
 	sortLikeResults,
 	sortSharedResults,
 } from "./dice";
@@ -138,11 +138,11 @@ function rollDice(
 	const splitResult = splitDiceComment(processedDice);
 	const diceBase = comment !== undefined ? processedDice.trimEnd() : splitResult.dice;
 	const resolvedComment = comment ?? splitResult.comment;
-	const diceWithoutComment = setSortOrder(diceBase, sort);
+	const diceWithoutComment = diceBase;
 
 	let diceRoll: Roll;
 	const compared =
-		comparison && rollComparison(diceWithoutComment, comparison, engine, variables);
+		comparison && rollComparison(diceWithoutComment, comparison, engine, sort, variables);
 	if (compared) {
 		diceRoll = compared.roll;
 		compare = compared.compare;
@@ -150,7 +150,7 @@ function rollDice(
 		if (comparison && compareRegex)
 			compare = getCompare(withComparison, compareRegex, engine, pity).compare;
 		try {
-			diceRoll = createRoller(engine, variables).roll(diceWithoutComment);
+			diceRoll = rollSorted(createRoller(engine, variables), diceWithoutComment, sort);
 		} catch (error) {
 			throw new DiceTypeError(diceWithoutComment, "roll", error);
 		}
@@ -225,14 +225,17 @@ function rollComparison(
 	dice: string,
 	comparison: NonNullable<ReturnType<typeof extractComparison>>,
 	engine: Engine | null,
+	sort?: SortOrder,
 	variables?: StatVariables
 ): { roll: Roll; compare: ComparedValue } | undefined {
 	const { sign, expression } = comparison;
 	if (!expression) return undefined;
 	let comparisonRoll: Roll;
 	try {
-		comparisonRoll = createRoller(engine, variables).roll(
-			`${dice} ${sign === "==" ? "=" : sign} ${expression}`
+		comparisonRoll = rollSorted(
+			createRoller(engine, variables),
+			`${dice} ${sign === "==" ? "=" : sign} ${expression}`,
+			sort
 		);
 	} catch {
 		return undefined;

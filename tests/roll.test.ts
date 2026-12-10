@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as core from "../src";
-import { createRoller, setSortOrder } from "../src/dice";
+import { createRoller } from "../src/dice";
 
 function roll(dice: string) {
 	return createRoller().roll(dice);
@@ -199,11 +199,33 @@ describe("v6 notations", () => {
 });
 
 describe("sort order", () => {
-	it("adds the sort to every dice term, not after a variable", () => {
-		expect(setSortOrder("1d20+$force", core.SortOrder.Ascending)).toBe("1d20sa+$force");
-		expect(setSortOrder("2d6+1d4>=5", core.SortOrder.Descending)).toBe("2d6sd+1d4sd>=5");
-		expect(setSortOrder("4d6kh3cs>=5", core.SortOrder.Ascending)).toBe("4d6sakh3cs>=5");
-		expect(setSortOrder("3d6+$sagesse", core.SortOrder.Ascending)).toBe("3d6sa+$sagesse");
-		expect(setSortOrder("4d6sd", core.SortOrder.Ascending)).toBe("4d6sd");
+	const rolled = (dice: string, sort: core.SortOrder) =>
+		core.roll(dice, undefined, false, sort, undefined, {
+			data: { force: 3, sagesse: 2 },
+			labels: {},
+		});
+
+	it("sorts every pool through the parsed tree, not after a variable", () => {
+		const asc = rolled("1d20+$force", core.SortOrder.Ascending);
+		expect(asc?.result).toMatch(/^1d20\+3: \[\d+\]\+3 = \d+$/);
+		const values = (output?: string) =>
+			[...(output?.matchAll(/\[([^\]]+)\]/g) ?? [])].map((m) =>
+				m[1].split(", ").map(Number)
+			);
+		for (const pool of values(
+			rolled("6d6+$sagesse+6d6", core.SortOrder.Ascending)?.result
+		))
+			expect(pool).toEqual([...pool].sort((a, b) => a - b));
+		for (const pool of values(rolled("6d6+6d6", core.SortOrder.Descending)?.result))
+			expect(pool).toEqual([...pool].sort((a, b) => b - a));
+	});
+
+	it("keeps a pool's own sort", () => {
+		const [pool] = [
+			...(rolled("6d6sd", core.SortOrder.Ascending)?.result ?? "").matchAll(
+				/\[([^\]]+)\]/g
+			),
+		].map((m) => m[1].split(", ").map(Number));
+		expect(pool).toEqual([...pool].sort((a, b) => b - a));
 	});
 });

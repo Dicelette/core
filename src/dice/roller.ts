@@ -1,4 +1,6 @@
 import {
+	ast,
+	Parser,
 	presenters,
 	Roll,
 	type RollData,
@@ -7,6 +9,7 @@ import {
 } from "@dice-roller/rpg-dice-roller";
 import type { Engine } from "random-js";
 import { DEFAULT_ENGINE } from "../engine";
+import { SortOrder } from "../interfaces";
 import {
 	NOTATION_PATTERN,
 	SHARED_VARIABLE,
@@ -94,6 +97,29 @@ export function createRoller(
 		presenter: variables ? new DicelettePresenter(notationLabels(variables)) : presenter,
 		data: variables?.data,
 	});
+}
+
+const parser = new Parser();
+
+/** Rolls with the sort added to every pool that has none, through the parsed tree instead of the notation. */
+export function rollSorted(roller: Roller, notation: string, sort?: SortOrder): Roll {
+	if (!sort || sort === SortOrder.None) return roller.roll(notation) as Roll;
+	const sortNode = ast.sort(sort === SortOrder.Descending ? "d" : "a");
+	const rolled = roller.roll(addSort(parser.parse(notation), sortNode)) as Roll;
+	// The tree's notation drops the `1` of `1d20` and the spaces around a comparison.
+	Object.assign(rolled, { notation });
+	return rolled;
+}
+
+function addSort<T>(value: T, sortNode: ast.SortNode): T {
+	if (Array.isArray(value)) return value.map((item) => addSort(item, sortNode)) as T;
+	if (!value || typeof value !== "object") return value;
+	const node = Object.fromEntries(
+		Object.entries(value).map(([key, child]) => [key, addSort(child, sortNode)])
+	) as { type?: string; modifiers?: ast.ModifierNode[] };
+	if (node.type === "pool" && !node.modifiers?.some((mod) => mod.name === "sort"))
+		node.modifiers = [...(node.modifiers ?? []), sortNode];
+	return node as T;
 }
 
 /** The rolled side of the main comparison (`1d20+3` in `1d20+3 >= 12`), or the whole result. */

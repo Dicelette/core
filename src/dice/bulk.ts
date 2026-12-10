@@ -11,14 +11,9 @@ import {
 	EXPLODING_SUCCESS_REGEX,
 	type ExplodingSuccess,
 } from "./exploding";
-import {
-	extractValuesFromOutput,
-	getModifier,
-	getSortOrder,
-	setSortOrder,
-} from "./extract";
+import { extractValuesFromOutput, getModifier, getSortOrder } from "./extract";
 import { replaceUnwantedText } from "./replace";
-import { createRoller, notationLabels } from "./roller";
+import { createRoller, notationLabels, rollSorted } from "./roller";
 import { matchComparison } from "./signs";
 
 /** Handles bulk rolls (`N#dice`). */
@@ -65,7 +60,6 @@ export function handleBulkRolls(
 	}
 
 	sort = sort ?? getSortOrder(diceToRoll);
-	diceToRoll = setSortOrder(diceToRoll, sort);
 
 	const activeCompare: Compare | undefined =
 		compare ||
@@ -95,7 +89,7 @@ export function handleBulkRolls(
 
 	for (let i = 0; i < numberOfDice; i++) {
 		try {
-			roller.roll(diceToRoll);
+			rollSorted(roller, diceToRoll, sort);
 		} catch (error) {
 			throw new DiceTypeError(diceToRoll, "roll", error);
 		}
@@ -155,7 +149,7 @@ function handleBulkRollsWithComparison(
 
 	for (let i = 0; i < numberOfDice; i++) {
 		try {
-			const rollInstance = roller.roll(diceToRoll);
+			const rollInstance = rollSorted(roller, diceToRoll, sort);
 
 			if (!trivialComparisonDetected && activeCompare) {
 				const { maxTotal, minTotal } = rollInstance;
