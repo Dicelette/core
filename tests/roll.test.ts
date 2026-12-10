@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as core from "../src";
-import { createRoller } from "../src/dice";
+import { createRoller, setSortOrder } from "../src/dice";
 
 function roll(dice: string) {
 	return createRoller().roll(dice);
@@ -195,5 +195,15 @@ describe("v6 notations", () => {
 	it("rounds totals to 2 decimals", () => {
 		const total = core.roll("sqrt(4d6)")!.total!;
 		expect(Math.round(total * 100) / 100).toBe(total);
+	});
+});
+
+describe("sort order", () => {
+	it("adds the sort to every dice term, not after a variable", () => {
+		expect(setSortOrder("1d20+$force", core.SortOrder.Ascending)).toBe("1d20sa+$force");
+		expect(setSortOrder("2d6+1d4>=5", core.SortOrder.Descending)).toBe("2d6sd+1d4sd>=5");
+		expect(setSortOrder("4d6kh3cs>=5", core.SortOrder.Ascending)).toBe("4d6sakh3cs>=5");
+		expect(setSortOrder("3d6+$sagesse", core.SortOrder.Ascending)).toBe("3d6sa+$sagesse");
+		expect(setSortOrder("4d6sd", core.SortOrder.Ascending)).toBe("4d6sd");
 	});
 });

@@ -1,4 +1,10 @@
-import { type Modifier, REMOVER_PATTERN, type Sign, SortOrder } from "../interfaces";
+import {
+	type Modifier,
+	NOTATION_PATTERN,
+	REMOVER_PATTERN,
+	type Sign,
+	SortOrder,
+} from "../interfaces";
 import { replaceFormulaInDice } from "../similarities";
 import { standardizeDice } from "../utils";
 import { calculator } from "./calculator";
@@ -42,20 +48,12 @@ export function extractValuesFromOutput(output: string): number[] {
 	return values;
 }
 
+/** Adds the sort modifier to every dice term that has none. */
 export function setSortOrder(toRoll: string, sort?: SortOrder): string {
-	const sortRegex = /(sa|sd|s)/i;
-	if (sort && !toRoll.match(sortRegex)) {
-		// Insert before any trailing modifier/comparison, else append at the end
-		const modifierComparisonRegex = /([+\-*/%^]\d+|([><=!]+\d+f)|([><=]|!=)+\d+)$/;
-		const match = toRoll.match(modifierComparisonRegex);
-		if (match) {
-			const index = match.index!;
-			toRoll = `${toRoll.slice(0, index)}${sort}${toRoll.slice(index)}`;
-		} else {
-			toRoll += sort;
-		}
-	}
-	return toRoll;
+	if (!sort) return toRoll;
+	return toRoll.replace(NOTATION_PATTERN.DICE_TERM, (term, core: string, mods: string) =>
+		NOTATION_PATTERN.SORT_MODIFIER.test(mods) ? term : `${core}${sort}${mods}`
+	);
 }
 
 interface PreparedDice {

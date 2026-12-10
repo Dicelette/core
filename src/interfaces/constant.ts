@@ -44,7 +44,11 @@ export const NOTATION_PATTERN = {
 	/** Group braces, but not custom dice faces (`d{1,1,2,5}`). */
 	CURLY_BRACES: /d\{[^}]*\}|[{}]/g,
 	IMPLICIT_SINGLE_DIE: /(^|[^\w)])d(\d)/g,
-	SORT_SUFFIX: /([\d)])s[ad]/gi,
+	SORT_SUFFIX: /([\d)%F}!])s[ad]/g,
+	/** Dice term (`4d6`, `d%`, `dF`, `d{1,2}`) and the modifiers glued to it. */
+	DICE_TERM: /(?<![\p{L}\p{N}_$])(\d*d(?:\d+|%|F|\{[^}]*\}))([^\s+\-*/%^;,(){}$#[\]]*)/gu,
+	/** Sort modifier among a term's modifiers (`cs` is a critical success). */
+	SORT_MODIFIER: /(?<!c)s[ad]?/,
 } as const;
 
 /** Displayed sign of a successful comparison. */
