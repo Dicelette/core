@@ -388,3 +388,34 @@ describe("resolveFormulaHint (core integration)", () => {
 		expect(result.kind).toBe("error");
 	});
 });
+
+describe("findBestStatMatch word abbreviations", () => {
+	const stats = new Map(
+		["resistance", "resistance_physique", "resistance_mentale", "force"].map((k) => [
+			k,
+			k,
+		])
+	);
+
+	it("matches each word by its start", () => {
+		expect(findBestStatMatch("res_phy", stats)).toBe("resistance_physique");
+		expect(findBestStatMatch("res_p", stats)).toBe("resistance_physique");
+		expect(findBestStatMatch("r_m", stats)).toBe("resistance_mentale");
+	});
+
+	it("prefers the abbreviated stat over the shared first word", () => {
+		expect(findBestStatMatch("res_p", stats)).not.toBe("resistance");
+	});
+
+	it("works on names with spaces", () => {
+		const spaced = new Map([
+			["resistance physique", 1],
+			["resistance", 2],
+		]);
+		expect(findBestStatMatch("res_p", spaced)).toBe(1);
+	});
+
+	it("keeps the previous behaviour for a single word", () => {
+		expect(findBestStatMatch("forc", stats)).toBe("force");
+	});
+});

@@ -21,6 +21,17 @@ describe("stat variables", () => {
 		expect(found).toEqual(["Sagesse", "Dextérité"]);
 	});
 
+	it("resolves names with spaces abbreviated word by word", () => {
+		const resistances = core.createStatVariables({
+			Résistance: 1,
+			"Résistance physique": 2,
+			"Résistance mentale": 3,
+		});
+		const { dice, found } = core.resolveStatVariables("1d20+$res_p", resistances);
+		expect(dice).toBe("1d20+$resistance_physique");
+		expect(found).toEqual(["Résistance physique"]);
+	});
+
 	it("keeps unknown references", () => {
 		expect(core.resolveStatVariables("1d20+$zzzzzz", variables).dice).toBe(
 			"1d20+$zzzzzz"

@@ -1,6 +1,6 @@
 /** String similarity and distance utilities. */
 import { DiceTypeError } from "../errors";
-import { MIN_THRESHOLD_MATCH, REMOVER_PATTERN } from "../interfaces";
+import { MIN_THRESHOLD_MATCH, REMOVER_PATTERN, STAT_WORD_SEPARATOR } from "../interfaces";
 
 /**
  * Calculates the similarity between two strings as a value between 0 and 1.
@@ -48,6 +48,9 @@ export function findBestStatMatch<T>(
 	const exact = normalizedStats.get(searchTerm);
 	if (exact) return exact;
 
+	const abbreviated = findAbbreviation(searchTerm, normalizedStats);
+	if (abbreviated) return abbreviated;
+
 	// Partial match: prefix match, then pick the most similar
 	const candidates: Array<[T, number]> = [];
 	for (const [normalizedKey, original] of normalizedStats) {
@@ -72,6 +75,32 @@ export function findBestStatMatch<T>(
 		}
 	}
 	return bestMatch;
+}
+
+/** Stat whose words start, in order, with each word of `searchTerm` (`res_p` → `resistance_physique`);
+ * the one with the fewest other words wins, then the most similar. */
+function findAbbreviation<T>(searchTerm: string, normalizedStats: Map<string, T>) {
+	const words = searchTerm.split(STAT_WORD_SEPARATOR).filter(Boolean);
+	if (words.length < 2) return undefined;
+	let best: { stat: T; extra: number; similarity: number } | undefined;
+	for (const [normalizedKey, stat] of normalizedStats) {
+		const keyWords = normalizedKey.split(STAT_WORD_SEPARATOR).filter(Boolean);
+		let at = 0;
+		for (const word of words) {
+			while (at < keyWords.length && !keyWords[at].startsWith(word)) at++;
+			if (at++ >= keyWords.length) break;
+		}
+		if (at > keyWords.length) continue;
+		const extra = keyWords.length - words.length;
+		const similarity = calculateSimilarity(searchTerm, normalizedKey);
+		if (
+			!best ||
+			extra < best.extra ||
+			(extra === best.extra && similarity > best.similarity)
+		)
+			best = { stat, extra, similarity };
+	}
+	return best?.stat;
 }
 
 /** Finds the record key with the highest similarity to `searchTerm`, or null if below `similarityThreshold`. */
