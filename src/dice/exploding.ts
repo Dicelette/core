@@ -1,6 +1,7 @@
-import type { DiceRoll } from "@dice-roller/rpg-dice-roller";
+import type { Roll } from "@dice-roller/rpg-dice-roller";
 import { evaluate } from "mathjs";
 import type { Compare } from "../interfaces";
+import { collectPools, mainResult } from "./roller";
 import { matchComparison } from "./signs";
 
 export type ExplodingSuccess = {
@@ -60,27 +61,13 @@ export function normalizeExplodingSuccess(dice: string): ExplodingSuccess | unde
 }
 
 export function countExplodingSuccesses(
-	diceRoll: DiceRoll | DiceRoll[],
+	diceRoll: Roll<unknown, "sync" | "async">,
 	sign: Compare["sign"],
 	value: number
 ): number {
-	const rollsArray = Array.isArray(diceRoll) ? diceRoll : [diceRoll];
-	const flatValues: number[] = [];
-
-	for (const dr of rollsArray) {
-		const groups = (dr as DiceRoll).rolls ?? [];
-		for (const group of groups as unknown as Array<{
-			rolls?: Array<{ value?: number }>;
-		}>) {
-			const innerRolls = group.rolls ?? [];
-			for (const roll of innerRolls) {
-				if (typeof roll.value === "number") flatValues.push(roll.value);
-			}
-		}
-	}
-
-	return flatValues.reduce(
-		(acc, current) => acc + (matchComparison(sign, current, value) ? 1 : 0),
-		0
-	);
+	// Only the exploding pools that were rolled: an untaken branch or another pool doesn't count.
+	return collectPools(mainResult(diceRoll.result))
+		.filter((pool) => pool.node?.modifiers?.some((mod) => mod.name === "explode"))
+		.flatMap((pool) => pool.rolls.map((die) => die.value))
+		.filter((current) => matchComparison(sign, current, value)).length;
 }

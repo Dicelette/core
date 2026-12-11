@@ -1,6 +1,6 @@
 /** String similarity and distance utilities. */
 import { DiceTypeError } from "../errors";
-import { MIN_THRESHOLD_MATCH, REMOVER_PATTERN } from "../interfaces";
+import { MIN_THRESHOLD_MATCH, REMOVER_PATTERN, STAT_WORD_SEPARATOR } from "../interfaces";
 
 /**
  * Calculates the similarity between two strings as a value between 0 and 1.
@@ -45,8 +45,10 @@ export function findBestStatMatch<T>(
 	similarityThreshold = MIN_THRESHOLD_MATCH
 ): T | undefined {
 	// Exact match
-	const exact = normalizedStats.get(searchTerm);
-	if (exact) return exact;
+	if (normalizedStats.has(searchTerm)) return normalizedStats.get(searchTerm);
+
+	const abbreviated = findAbbreviation(searchTerm, normalizedStats);
+	if (abbreviated !== undefined) return abbreviated;
 
 	// Partial match: prefix match, then pick the most similar
 	const candidates: Array<[T, number]> = [];
@@ -74,6 +76,32 @@ export function findBestStatMatch<T>(
 	return bestMatch;
 }
 
+/** Stat whose words start, in order, with each word of `searchTerm` (`res_p` → `resistance_physique`);
+ * the one with the fewest other words wins, then the most similar. */
+function findAbbreviation<T>(searchTerm: string, normalizedStats: Map<string, T>) {
+	const words = searchTerm.split(STAT_WORD_SEPARATOR).filter(Boolean);
+	if (words.length < 2) return undefined;
+	let best: { stat: T; extra: number; similarity: number } | undefined;
+	for (const [normalizedKey, stat] of normalizedStats) {
+		const keyWords = normalizedKey.split(STAT_WORD_SEPARATOR).filter(Boolean);
+		let at = 0;
+		for (const word of words) {
+			while (at < keyWords.length && !keyWords[at].startsWith(word)) at++;
+			if (at++ >= keyWords.length) break;
+		}
+		if (at > keyWords.length) continue;
+		const extra = keyWords.length - words.length;
+		const similarity = calculateSimilarity(searchTerm, normalizedKey);
+		if (
+			!best ||
+			extra < best.extra ||
+			(extra === best.extra && similarity > best.similarity)
+		)
+			best = { stat, extra, similarity };
+	}
+	return best?.stat;
+}
+
 /** Finds the record key with the highest similarity to `searchTerm`, or null if below `similarityThreshold`. */
 export function findBestRecord(
 	record: Record<string, string>,
@@ -94,9 +122,15 @@ export function findBestRecord(
 	);
 }
 
-export function replaceUnknown(dice: string, replacer: string) {
+/** `known` holds already-resolved variables (`$key`) that must be left in place. */
+export function replaceUnknown(
+	dice: string,
+	replacer: string,
+	known?: Record<string, number>
+) {
 	return dice
-		.replace(REMOVER_PATTERN.STAT_MATCHER, (match) => {
+		.replace(REMOVER_PATTERN.STAT_MATCHER, (match, name: string) => {
+			if (known && Object.hasOwn(known, name)) return match;
 			const hasOpen = match.startsWith("(");
 			const hasClose = match.endsWith(")");
 			if (hasOpen && hasClose) return replacer;
@@ -108,25 +142,18 @@ export function replaceUnknown(dice: string, replacer: string) {
 		.replaceAll("-0", "");
 }
 
-/**
- * Stateless copy of `STAT_MATCHER`: testing the shared global instance would advance its
- * `lastIndex` and cause the next roll's `matchAll` to silently skip a leading `$stat`.
- */
-const STAT_MATCHER_TEST = new RegExp(REMOVER_PATTERN.STAT_MATCHER.source, "iu");
-
-export function verifyStatMatcherPattern(dice: string, replaceUnknow?: string) {
-	if (STAT_MATCHER_TEST.test(dice)) {
-		if (replaceUnknow)
-			// Remove all unresolved stat references
-			return replaceUnknown(dice, replaceUnknow);
-
-		// Collect the stat names that weren't resolved, for the error message
-		const matched = dice.matchAll(new RegExp(REMOVER_PATTERN.STAT_MATCHER));
-		const stats = matched
-			? Array.from(matched, (m) => m?.[0])
-					.map((s) => `\`${s}\``)
-					.join(", ")
-			: "unknown";
+export function verifyStatMatcherPattern(
+	dice: string,
+	replaceUnknow?: string,
+	known?: Record<string, number>
+) {
+	const unknown = Array.from(
+		dice.matchAll(new RegExp(REMOVER_PATTERN.STAT_MATCHER.source, "giu")),
+		(m) => m
+	).filter((m) => !(known && Object.hasOwn(known, m[1])));
+	if (unknown.length) {
+		if (replaceUnknow) return replaceUnknown(dice, replaceUnknow, known);
+		const stats = unknown.map((m) => `\`${m[0]}\``).join(", ");
 		throw new DiceTypeError(stats, "unknown_stats");
 	}
 	return dice.replaceAll("+0", "").replaceAll("-0", "");

@@ -1,10 +1,8 @@
 import { evaluate } from "mathjs";
 import { REMOVER_PATTERN } from "./interfaces";
+import { DICE_NOTATION } from "./interfaces/constant";
 
 export type FormulaValidationResult = { ok: true } | { ok: false; error: string };
-
-/** Matches dice notation like `1d6`, `d20`, `3d8` (not valid mathjs). */
-const DICE_NOTATION = /\b\d*d\d+\b/gi;
 
 /** Checks that a `customFormula` is valid mathjs once dice/critical syntax is replaced with test values. */
 export function validateCustomFormula(formula: string): FormulaValidationResult {

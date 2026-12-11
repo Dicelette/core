@@ -1,0 +1,245 @@
+import {
+	ast,
+	Parser,
+	presenters,
+	Roll,
+	type RollData,
+	Roller,
+	type results,
+} from "@dice-roller/rpg-dice-roller";
+import type { Engine } from "random-js";
+import { DEFAULT_ENGINE } from "../engine";
+import { type Modifier, type Sign, SortOrder } from "../interfaces";
+import {
+	NOTATION_PATTERN,
+	SHARED_VARIABLE,
+	TEXT_FLAG_SYMBOLS,
+} from "../interfaces/constant";
+import { labelStatVariables, type StatVariables } from "../variables";
+
+type AnyRoll = Roll<unknown, "sync" | "async">;
+
+/** Last `op` outside brackets: the root comparison of `1d1 >= (1d1>=1)`. */
+function rootOperatorIndex(notation: string, op: string): number | undefined {
+	let depth = 0;
+	let found: number | undefined;
+	for (let i = 0; i < notation.length; i++) {
+		const char = notation[i];
+		if ("([{".includes(char)) depth++;
+		else if (")]}".includes(char)) depth--;
+		else if (
+			depth === 0 &&
+			notation.startsWith(op, i) &&
+			!"<>=!".includes(notation[i - 1] ?? "") &&
+			!"<>=".includes(notation[i + op.length] ?? "")
+		) {
+			found = i;
+			i += op.length - 1;
+		}
+	}
+	return found;
+}
+
+/** Text output parsed downstream by the bot: keeps v5 critical markers, drops `{}` and `sa`/`sd`.
+ * Variables show their original stat name in the notation and their value in the result. */
+export class DicelettePresenter extends presenters.TextPresenter {
+	constructor(
+		protected readonly labels: Record<string, string> = {},
+		flagSymbols: presenters.TextPresenterOptions["flagSymbols"] = TEXT_FLAG_SYMBOLS
+	) {
+		super({ flagSymbols });
+	}
+
+	protected notation(roll: AnyRoll): string {
+		let notation = roll.notation;
+		if (roll.result.type === "comparison") {
+			const at = rootOperatorIndex(notation, roll.result.node.op);
+			if (at !== undefined) notation = notation.slice(0, at).trimEnd();
+		}
+		return labelStatVariables(
+			notation
+				.replaceAll(NOTATION_PATTERN.CURLY_BRACES, (match) =>
+					match.length > 1 ? match : ""
+				)
+				.replaceAll(NOTATION_PATTERN.SORT_SUFFIX, "$1"),
+			this.labels
+		);
+	}
+
+	protected override formatNumber(value: number): string {
+		return super.formatNumber(roundTotal(value));
+	}
+
+	protected override roll(roll: AnyRoll): string {
+		return `${this.notation(roll)}: ${this.visit(mainResult(roll.result))} = ${this.formatNumber(rolledTotal(roll))}`;
+	}
+
+	/** Renders one side of a comparison, e.g. the compared value `1d20: [5] = 5`. */
+	side(result: results.ExpressionResult, notation: string): string {
+		return `${notation}: ${this.visit(result)} = ${this.formatNumber(result.value)}`;
+	}
+
+	protected override reference(result: results.ReferenceResult): string {
+		const value = this.formatNumber(result.value);
+		return result.node.path.join(".") === SHARED_VARIABLE ? `[${value}]` : value;
+	}
+
+	/** `[15]>=15 ? [1, 4]` when the condition holds, `[3]>=15 ?: 0` otherwise. */
+	protected override conditional(result: results.ConditionalResult): string {
+		const condition = this.visit(result.condition).replaceAll(/\((\[[^\]]*\])\)/g, "$1");
+		const branch = result.selectedBranch === "true" ? "?" : "?:";
+		return `${condition} ${branch} ${this.visit(result.selectedResult)}`;
+	}
+
+	protected override group(result: results.GroupResult): string {
+		return result.members.map((member) => this.member(member)).join(", ");
+	}
+}
+
+const presenter = new DicelettePresenter();
+
+/** Stats are shown by value in the notation (`1d20+40`); only the shared roll keeps its label. */
+export function notationLabels(
+	variables?: StatVariables
+): Record<string, string> | undefined {
+	if (!variables) return undefined;
+	const labels = Object.fromEntries(
+		Object.entries(variables.data).map(([key, value]) => [key, value.toString()])
+	);
+	const shared = variables.labels[SHARED_VARIABLE];
+	if (shared) labels[SHARED_VARIABLE] = shared;
+	return labels;
+}
+
+export function createRoller(
+	engine: Engine | null = DEFAULT_ENGINE,
+	variables?: StatVariables
+) {
+	return new Roller({
+		engine: engine ?? DEFAULT_ENGINE,
+		presenter: variables ? new DicelettePresenter(notationLabels(variables)) : presenter,
+		data: variables?.data,
+	});
+}
+
+const parser = new Parser();
+
+/** Rolls with the sort added to every pool that has none, through the parsed tree instead of the notation. */
+export function rollSorted(roller: Roller, notation: string, sort?: SortOrder): Roll {
+	if (!sort || sort === SortOrder.None) return roller.roll(notation) as Roll;
+	const sortNode = ast.sort(sort === SortOrder.Descending ? "d" : "a");
+	const rolled = roller.roll(addSort(parser.parse(notation), sortNode)) as Roll;
+	// The tree's notation drops the `1` of `1d20` and the spaces around a comparison.
+	Object.assign(rolled, { notation });
+	return rolled;
+}
+
+function addSort<T>(value: T, sortNode: ast.SortNode): T {
+	if (Array.isArray(value)) return value.map((item) => addSort(item, sortNode)) as T;
+	if (!value || typeof value !== "object") return value;
+	const node = Object.fromEntries(
+		Object.entries(value).map(([key, child]) => [key, addSort(child, sortNode)])
+	) as { type?: string; modifiers?: ast.ModifierNode[] };
+	if (node.type === "pool" && !node.modifiers?.some((mod) => mod.name === "sort"))
+		node.modifiers = [...(node.modifiers ?? []), sortNode];
+	return node as T;
+}
+
+/** Constant terms of the rolled side (`+5` in `1d20+5`): their sum when additive, else the last one. */
+export function rollModifier(roll: AnyRoll): Modifier | undefined {
+	const terms: [Sign, number][] = [];
+	let node = mainResult(roll.result);
+	while (node.type === "binary") {
+		if (node.right.type === "number" || node.right.type === "reference")
+			terms.unshift([node.node.op as Sign, node.right.value]);
+		node = node.left;
+	}
+	if (!terms.length) return undefined;
+	if (terms.some(([sign]) => sign !== "+" && sign !== "-")) {
+		const [sign, value] = terms[terms.length - 1];
+		return { sign, value };
+	}
+	const net = terms.reduce(
+		(sum, [sign, value]) => sum + (sign === "-" ? -value : value),
+		0
+	);
+	return { sign: net < 0 ? "-" : "+", value: Math.abs(net) };
+}
+
+/** The rolled side of the main comparison (`1d20+3` in `1d20+3 >= 12`), or the whole result. */
+export function mainResult(result: results.ExpressionResult): results.ExpressionResult {
+	return result.type === "comparison" ? result.left : result;
+}
+
+/** Total of the rolled side: a comparison roll's own total is only 0 or 1. */
+export function rolledTotal(roll: AnyRoll): number {
+	return roundTotal(mainResult(roll.result).value);
+}
+
+export interface RollSummary {
+	total: number;
+	min: number | null;
+	max: number | null;
+	average: number | null;
+}
+
+/** Total, extrema and expected value of the rolled side, without rolling again. */
+export function rollSummary(roll: AnyRoll): RollSummary {
+	const result = mainResult(roll.result);
+	// Restored data without totals has them computed lazily from the result tree.
+	const side =
+		result === roll.result
+			? roll
+			: new Roll({
+					type: "roll",
+					version: 1,
+					notation: roll.notation,
+					result,
+					total: result.value,
+				} as unknown as RollData);
+	return {
+		total: roundTotal(result.value),
+		min: side.minTotal,
+		max: side.maxTotal,
+		average: side.averageTotal === null ? null : roundTotal(side.averageTotal),
+	};
+}
+
+/** Totals are rounded to 2 decimals, as in v5 (`sqrt(4d6)`). */
+export function roundTotal(value: number): number {
+	return Math.round(value * 100) / 100;
+}
+
+/** Every dice pool of a result, in notation order. */
+export function collectPools(
+	result: results.ExpressionResult,
+	keptOnly?: boolean
+): results.PoolResult[] {
+	const collect = (child: results.ExpressionResult) => collectPools(child, keptOnly);
+	switch (result.type) {
+		case "pool":
+			return [result];
+		case "group":
+			return result.members
+				.filter((member) => !keptOnly || member.useInTotal)
+				.flatMap((member) => collect(member.result));
+		case "binary":
+		case "comparison":
+			return [...collect(result.left), ...collect(result.right)];
+		case "unary":
+			return collect(result.operand);
+		case "paren":
+			return collect(result.inner);
+		case "function":
+			return result.args.flatMap(collect);
+		case "conditional":
+			return collect(result.selectedResult);
+		default:
+			return [];
+	}
+}
+
+/** Values of every die rolled, in notation order. */
+export function collectDieValues(result: results.ExpressionResult): number[] {
+	return collectPools(result).flatMap((pool) => pool.rolls.map((die) => die.value));
+}

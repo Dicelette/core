@@ -1,4 +1,3 @@
-import { DiceTypeError } from "../errors";
 import { SortOrder } from "../interfaces";
 import { COMMENT_REGEX, SYMBOL_DICE } from "../interfaces/constant";
 
@@ -6,34 +5,17 @@ const PARENTHESIS_REGEX = /d\((\d+)\)/g;
 const BRACKET_COMMENT_REGEX = /\[(?<comments>.*?)\]/;
 const OPTIONAL_COMMENT_REGEX = /\s+(#|\/\/)(?<comment>.*)/;
 
-export function replaceUnwantedText(dice: string, sortOrder?: SortOrder) {
-	let d = dice.replaceAll(/[{}]/g, "").replaceAll(/s[ad]/gi, "");
-	if (sortOrder) d = sortDice(d, sortOrder);
-	if (!d.length) throw new DiceTypeError(dice, "empty_dice");
-	return d;
-}
-
-export function sortSharedResults(dice: string, sortOrder?: SortOrder) {
-	const d = sortOrder ? sortDice(dice, sortOrder) : dice;
-	if (!d.length) throw new DiceTypeError(dice, "empty_dice");
-	return d;
-}
-
-/** Sorts `;`-separated dice results by their total (`= Y`). */
-function sortDice(dice: string, sortOrder: SortOrder) {
-	if (sortOrder === SortOrder.None) return dice;
-	const dices = dice.split(/; ?/);
-	// Pre-parse totals once; avoids parseInt inside the O(n log n) comparator
-	const decorated = dices.map((d) => ({
-		d,
-		v: Number.parseInt(d.split("= ")[1], 10) || 0,
-	}));
-	if (sortOrder === SortOrder.Ascending) {
-		decorated.sort((a, b) => b.v - a.v);
-	} else if (sortOrder === SortOrder.Descending) {
-		decorated.sort((a, b) => a.v - b.v);
-	}
-	return decorated.map((x) => x.d).join("; ");
+/** Reorders items by their roll totals, as the sort order shows them (ascending lists the highest first). */
+export function sortByTotals<T>(
+	items: T[],
+	totals: (number | undefined)[],
+	sortOrder?: SortOrder
+): T[] {
+	if (!sortOrder || sortOrder === SortOrder.None) return items;
+	const indices = items.map((_, i) => i);
+	const sign = sortOrder === SortOrder.Ascending ? -1 : 1;
+	indices.sort((a, b) => sign * ((totals[a] ?? 0) - (totals[b] ?? 0)));
+	return indices.map((i) => items[i]);
 }
 
 export function fixParenthesis(dice: string) {
