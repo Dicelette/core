@@ -5,6 +5,8 @@ export const COMMENT_REGEX = /\s+(#|\/{2}|\[|\/\*)(?<comment>.*)/gi;
 const POINT_MODIFIER = "(?:[\\d)}](?:cs|cf|ro|r|f|uo|u)|!!?p)";
 /** Modifiers taking a compare point (`cs>19`, `>4f<3`, `r<2`): a sign right after them belongs to the library. */
 export const COMPARE_POINT_MODIFIER = new RegExp(`${POINT_MODIFIER}$`);
+/** A sign right after an explode (`6d6!>=4`, `!!>4`): its compare point, never a comparison. */
+export const EXPLODE_COMPARE_POINT = /!$/;
 /** A target followed by pool modifiers or a matching set (`4d6>4kh2`, `6d10>=6#2`): the sign belongs to the library. */
 export const TARGET_WITH_MODIFIER =
 	/^\d+(?:\.\d+)?(?:k[hl]?|d[hl]|min|max|c[sf]|ro?|uo?|s[ad]?|!|#)/;
