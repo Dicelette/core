@@ -1,12 +1,6 @@
-import {
-	GROUP_SEPARATOR,
-	type Modifier,
-	REMOVER_PATTERN,
-	type Sign,
-	SortOrder,
-} from "../interfaces";
+import { type Modifier, REMOVER_PATTERN, type Sign, SortOrder } from "../interfaces";
 import { replaceFormulaInDice } from "../similarities";
-import { standardizeDice } from "../utils";
+import { hasTopLevelComma, standardizeDice } from "../utils";
 import { type ExplodingSuccess, normalizeExplodingSuccess } from "./exploding";
 
 interface PreparedDice {
@@ -58,7 +52,7 @@ export function prepareDice(diceInput: string): PreparedDice {
 		const innerContent = dice.slice(1, -1);
 		const hasModifiers = innerContent.match(/[+\-*/%^]/);
 		const hasComparison = innerContent.match(/(([><=!]+\d+f)|([><=]|!=)+\d+)/);
-		if (!(hasComparison && !hasModifiers) && !GROUP_SEPARATOR.test(innerContent)) {
+		if (!(hasComparison && !hasModifiers) && !hasTopLevelComma(innerContent)) {
 			dice = innerContent;
 			isSimpleCurly = true;
 		}

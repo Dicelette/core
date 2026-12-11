@@ -17,8 +17,6 @@ export const SIGN_REGEX = new RegExp(SIGNS);
 export const SIGN_REGEX_SPACE = new RegExp(`(${SIGNS})(\\S+)`);
 
 export const SYMBOL_DICE = "&";
-/** Comma separating the sub-rolls of a group (`{1d6, 1d8}`), not the arguments of a function. */
-export const GROUP_SEPARATOR = /,(?![^(]*\))/;
 
 export const DETECT_CRITICAL = /\{\*?c[fs]:([<>=]|!=)+(.+?)}/gim;
 export const OPTIONAL_COMMENT = /\s+(#|\/{2}|\[|\/\*)?(?<comment>.*)/gi;
@@ -57,7 +55,6 @@ export const BULK_PREFIX = /^\s*\d+#/;
 
 export const NOTATION_PATTERN = {
 	/** Group braces, but not custom dice faces (`d{1,1,2,5}`). */
-	CURLY_BRACES: /d\{[^}]*\}|[{}]/g,
 	IMPLICIT_SINGLE_DIE: /(^|[^\w)])d(\d)/g,
 	SORT_SUFFIX: /([\d)%F}!])s[ad]/g,
 } as const;
