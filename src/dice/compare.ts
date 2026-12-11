@@ -62,7 +62,9 @@ export function rollCompare(
 	if (!rollComp?.total) {
 		// Not a dice throw; try evaluating as a formula
 		try {
-			return { value: evaluate(value as string), diceResult: value as string };
+			// mathjs reads `^`, not the `**` of standardized notations.
+			const formula = (value as string).replaceAll("**", "^");
+			return { value: evaluate(formula), diceResult: value as string };
 		} catch (error) {
 			return { value: 0, diceResult: value as string };
 		}

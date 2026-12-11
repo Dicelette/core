@@ -1,5 +1,6 @@
 /** Zod schema for template data. */
 import { z } from "zod";
+import { duplicateStatKeys } from "../variables";
 
 const statisticValueSchema = z
 	.object({
@@ -34,6 +35,10 @@ const statisticSchema = z
 	.optional()
 	.refine((stats) => !stats || Object.keys(stats).length <= 25, {
 		message: "TooManyStats",
+	})
+	.superRefine((stats, ctx) => {
+		for (const group of duplicateStatKeys(Object.keys(stats ?? {})))
+			ctx.addIssue({ code: "custom", message: `DuplicateStats; ${group.join(", ")}` });
 	});
 
 const criticalSchema = z

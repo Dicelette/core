@@ -158,7 +158,9 @@ function rollDice(
 
 	let rerollCount = 0;
 	if (pity && compare) {
-		const pityData = handlePitySystem(diceRoll, compare, bounds?.max ?? null);
+		// A rolled right side changes on reroll: its first value can't rule a success out.
+		const maxTotal = compared && compare.originalDice ? null : (bounds?.max ?? null);
+		const pityData = handlePitySystem(diceRoll, compare, maxTotal);
 		rerollCount = pityData.rerollCount;
 		if (rerollCount > 0) {
 			diceRoll = pityData.roll;

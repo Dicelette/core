@@ -161,12 +161,16 @@ export function replaceFormulaInDice(dice: string) {
 	// biome-ignore lint/suspicious/noAssignInExpressions: best way to regex in a loop
 	while ((match = formula.exec(dice)) !== null) {
 		const [block, formulae] = match;
+		let result: string | undefined;
 		try {
-			const result = evaluate(rollDiceInFormula(formulae));
-			modifiedDice = modifiedDice.replace(block, result.toString());
+			result = new RegExp(REMOVER_PATTERN.CRITICAL_BLOCK.source).test(formulae)
+				? evaluateFormulaWithCriticals(formulae)
+				: evaluate(rollDiceInFormula(formulae)).toString();
 		} catch (error) {
 			throw new FormulaError(block, "replaceFormulasInDice", error);
 		}
+		if (result === undefined) throw new FormulaError(block, "replaceFormulasInDice");
+		modifiedDice = modifiedDice.replace(block, () => result);
 	}
 
 	return cleanedDice(modifiedDice);

@@ -1,5 +1,7 @@
 import "uniformize";
+import { DiceTypeError } from "./errors";
 import {
+	COMPARE_POINT_VARIABLE,
 	FORMULA_BLOCK,
 	MIN_THRESHOLD_MATCH,
 	REMOVER_PATTERN,
@@ -20,11 +22,27 @@ export function toVariableKey(name: string): string {
 	return /^\d/.test(key) ? `_${key}` : key;
 }
 
+/** Groups of stat names sharing the same variable key (`A.B` and `A_B` → `a_b`). */
+export function duplicateStatKeys(names: string[]): string[][] {
+	const groups = new Map<string, string[]>();
+	for (const name of names) {
+		const key = toVariableKey(name);
+		groups.set(key, [...(groups.get(key) ?? []), name]);
+	}
+	return [...groups.values()].filter((group) => group.length > 1);
+}
+
 /** `displayNames` (e.g. template stat names) restore the original casing when stats keys are normalized. */
 export function createStatVariables(
 	stats: Record<string, number>,
 	displayNames: string[] = []
 ): StatVariables {
+	const duplicates = duplicateStatKeys(Object.keys(stats));
+	if (duplicates.length)
+		throw new DiceTypeError(
+			duplicates.map((group) => group.join(", ")).join("; "),
+			"duplicate_stats"
+		);
 	const names = new Map(displayNames.map((name) => [toVariableKey(name), name]));
 	const data: Record<string, number> = {};
 	const labels: Record<string, string> = {};
@@ -63,20 +81,30 @@ export function labelStatVariables(text: string, labels: Record<string, string>)
 /** Replaces resolved `$key` variables by their value, for places the library can't read them. */
 export function inlineStatVariables(text: string, variables?: StatVariables): string {
 	if (!variables) return text;
-	return text.replace(VARIABLE_PATTERN, (match, key: string) =>
-		key in variables.data ? variables.data[key].toString() : match
-	);
+	return text.replace(VARIABLE_PATTERN, (match, key: string, offset: number) => {
+		if (!(key in variables.data)) return match;
+		const value = variables.data[key];
+		// A bare negative would change the parsing: `-2**2`, `1d20--2`.
+		const after = text.slice(offset + match.length);
+		const needsParens =
+			value < 0 && (/^(?:\*\*|\^)/.test(after) || text[offset - 1] === "-");
+		return needsParens ? `(${value})` : value.toString();
+	});
 }
 
 /** Inlines variables after comparison signs (`>=$x`, `4d6>$x*2`): the library only accepts numbers there. */
 export function inlineComparisons(dice: string, variables?: StatVariables): string {
 	if (!variables) return dice;
 	const signs = new RegExp(SIGN_REGEX_SPACE.source, "g");
-	return dice.replace(
-		signs,
-		(_match, sign: string, value: string) =>
-			`${sign}${inlineStatVariables(value, variables)}`
-	);
+	return dice
+		.replace(
+			signs,
+			(_match, sign: string, value: string) =>
+				`${sign}${inlineStatVariables(value, variables)}`
+		)
+		.replace(COMPARE_POINT_VARIABLE, (variable) =>
+			inlineStatVariables(variable, variables)
+		);
 }
 
 /** Resolves `$stat` references, then inlines them where the library can't evaluate variables. */
