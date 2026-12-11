@@ -159,8 +159,11 @@ function rollDice(
 	let rerollCount = 0;
 	if (pity && compare) {
 		// A rolled right side changes on reroll: its first value can't rule a success out.
-		const maxTotal = compared && compare.originalDice ? null : (bounds?.max ?? null);
-		const pityData = handlePitySystem(diceRoll, compare, maxTotal);
+		const pityData = handlePitySystem(
+			diceRoll,
+			compare,
+			compared && compare.originalDice ? null : (bounds ?? null)
+		);
 		rerollCount = pityData.rerollCount;
 		if (rerollCount > 0) {
 			diceRoll = pityData.roll;
@@ -529,22 +532,24 @@ function rollSharedComparison(
 	mainBounds?: { min: number; max: number }
 ) {
 	const { compare } = getCompare(toRoll, compareRegex, engine, pity);
-	const sharedRoll = rollSharedFormula(
+	let sharedRoll = rollSharedFormula(
 		element.replace(SIGN_REGEX_SPACE, ""),
 		sharedTotal,
 		label,
 		engine
 	);
 	if (!compare || !sharedRoll) return undefined;
+	// Dice on the shared side (`&+1d2>=3`) are rerolled on failure, like a standard roll.
+	if (pity)
+		sharedRoll = handlePitySystem(sharedRoll, compare, {
+			min: sharedRoll.minTotal,
+			max: sharedRoll.maxTotal,
+		}).roll;
 	const success = matchComparison(compare.sign, sharedRoll.total, compare.value);
 	const sign = success ? compare.sign : inverseSign(compare.sign);
 	return {
 		text: `${success ? "✓" : "✕"} ${withComparison(sharedRoll.present(), compare)}${sign}${compare.value}`,
-		// Dice-free segments only vary with the main roll
-		trivial:
-			sharedRoll.minTotal !== sharedRoll.maxTotal
-				? isTrivialComparison(sharedRoll.maxTotal, sharedRoll.minTotal, compare)
-				: !!mainBounds && isTrivialComparison(mainBounds.max, mainBounds.min, compare),
+		trivial: sharedTrivial(element.replace(SIGN_REGEX_SPACE, ""), compare, mainBounds),
 		segment: {
 			symbol: success ? "✓" : "✕",
 			total: sharedRoll.total,
@@ -552,6 +557,28 @@ function rollSharedComparison(
 			compare,
 		} satisfies Omit<SharedSegment, "comment">,
 	};
+}
+
+/** Whether a shared comparison can't vary over every main roll value: the formula's bounds at the
+ * main roll's extremes (default engine, so seeded rolls are untouched). False when unknown. */
+function sharedTrivial(
+	formula: string,
+	compare: Compare,
+	mainBounds?: { min: number; max: number }
+): boolean {
+	if (!mainBounds) return false;
+	const ends = [mainBounds.min, mainBounds.max].map((value) =>
+		rollSharedFormula(formula, value, "", null)
+	);
+	const mins = ends.map((end) => end?.minTotal);
+	const maxs = ends.map((end) => end?.maxTotal);
+	if ([...mins, ...maxs].some((bound) => bound === null || bound === undefined))
+		return false;
+	return isTrivialComparison(
+		Math.max(...(maxs as number[])),
+		Math.min(...(mins as number[])),
+		compare
+	);
 }
 
 /** `N: D = T` → `N>5: D>5 = T`, the text format of compared segments. */

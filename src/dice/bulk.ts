@@ -211,6 +211,7 @@ function handleBulkRollsWithComparison(
 		total: successCount,
 		trivial: trivialComparisonDetected ? true : undefined,
 		rolls: roller.history.rolls,
+		explodingSuccess,
 		labels: notationLabels(variables),
 	};
 }

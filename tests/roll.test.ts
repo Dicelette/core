@@ -212,12 +212,12 @@ describe("sort order", () => {
 			[...(output?.matchAll(/\[([^\]]+)\]/g) ?? [])].map((m) =>
 				m[1].split(", ").map(Number)
 			);
-		for (const pool of values(
-			rolled("6d6+$sagesse+6d6", core.SortOrder.Ascending)?.result
-		))
-			expect(pool).toEqual([...pool].sort((a, b) => a - b));
-		for (const pool of values(rolled("6d6+6d6", core.SortOrder.Descending)?.result))
-			expect(pool).toEqual([...pool].sort((a, b) => b - a));
+		const ascPools = values(rolled("6d6+$sagesse+6d6", core.SortOrder.Ascending)?.result);
+		expect(ascPools.map((pool) => pool.length)).toEqual([6, 6]);
+		for (const pool of ascPools) expect(pool).toEqual([...pool].sort((a, b) => a - b));
+		const descPools = values(rolled("6d6+6d6", core.SortOrder.Descending)?.result);
+		expect(descPools.map((pool) => pool.length)).toEqual([6, 6]);
+		for (const pool of descPools) expect(pool).toEqual([...pool].sort((a, b) => b - a));
 	});
 
 	it("keeps a pool's own sort", () => {
@@ -245,10 +245,12 @@ describe("read from the roll tree", () => {
 		const asc = totals(
 			core.roll("6#1d20", undefined, false, core.SortOrder.Ascending)?.result
 		);
+		expect(asc).toHaveLength(6);
 		expect(asc).toEqual([...asc].sort((a, b) => b - a));
 		const desc = totals(
 			core.roll("6#1d20>=10", undefined, false, core.SortOrder.Descending)?.result
 		);
+		expect(desc).toHaveLength(6);
 		expect(desc).toEqual([...desc].sort((a, b) => a - b));
 	});
 

@@ -66,8 +66,8 @@ export const DISPLAY_SIGN: Record<string, string> = {
 };
 /** Displayed sign of a failed comparison. */
 export const FAILED_SIGN: Record<string, string> = {
-	"<": ">",
-	">": "<",
+	"<": ">=",
+	">": "<=",
 	">=": "⩽",
 	"<=": "⩾",
 	"=": "!=",

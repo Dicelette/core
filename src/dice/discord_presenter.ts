@@ -10,7 +10,7 @@ import {
 	TEMPLATE_PLACEHOLDER,
 } from "../interfaces/constant";
 import { countExplodingSuccesses, type ExplodingSuccess } from "./exploding";
-import { collectPools, DicelettePresenter, mainResult, rolledTotal } from "./roller";
+import { collectPools, DicelettePresenter, mainResult, roundTotal } from "./roller";
 import { matchComparison } from "./signs";
 
 type AnyRoll = Roll<unknown, "sync" | "async">;
@@ -48,28 +48,32 @@ export interface DiscordPresenterOptions {
 	total?: (roll: AnyRoll) => string;
 }
 
-/** Kept dice faces, used for natural criticals: dice dropped by `kh`/`dl` don't count. */
+/** Kept natural faces, used for natural criticals: dice and group members dropped by `kh`/`dl`
+ * don't count, and `min`/`max` don't change the face. */
 export function naturalDice(roll: AnyRoll): number[] {
-	return collectPools(mainResult(roll.result)).flatMap((pool) =>
-		pool.rolls.filter((die) => die.useInTotal).map((die) => die.value)
+	return collectPools(mainResult(roll.result), true).flatMap((pool) =>
+		pool.rolls.filter((die) => die.useInTotal).map((die) => die.initialValue ?? die.value)
 	);
 }
 
 /** Notation with dynamic quantities and sides resolved (`1d(10+5)` → `1d15`), or undefined if none. */
 export function resolvedNotation(roll: AnyRoll): string | undefined {
-	const dynamic = new Map(
-		collectPools(mainResult(roll.result))
-			.filter(
-				(pool) =>
-					pool.qty.type !== "number" || pool.dieArgs.some((arg) => arg.type !== "number")
-			)
-			.map((pool) => [pool.node, pool])
-	);
+	// Matched by structure, in order: a roll restored from JSON doesn't share its AST nodes.
+	const dynamic = new Map<string, results.PoolResult[]>();
+	for (const pool of collectPools(mainResult(roll.result))) {
+		if (pool.qty.type === "number" && pool.dieArgs.every((arg) => arg.type === "number"))
+			continue;
+		const key = JSON.stringify(pool.node);
+		dynamic.set(key, [...(dynamic.get(key) ?? []), pool]);
+	}
 	if (!dynamic.size) return undefined;
 	const resolve = (node: unknown): unknown => {
 		if (Array.isArray(node)) return node.map(resolve);
 		if (!node || typeof node !== "object") return node;
-		const pool = dynamic.get(node as ast.PoolNode);
+		const pool =
+			(node as ast.ExpressionNode).type === "pool"
+				? dynamic.get(JSON.stringify(node))?.shift()
+				: undefined;
 		if (pool) {
 			const num = (value: number) => ({ type: "number", value });
 			return {
@@ -104,14 +108,15 @@ export function comparedSign(compare: Compare, total: number): string {
 	return DISPLAY_SIGN[sign] ?? sign;
 }
 
-/** `` `[12] ⩾ 10` (base) & `⩾ 15` `` */
+/** `` `[12] ⩾ 10` (base) & `⩾ 15` ``; `value` is the unrounded total deciding the verdicts. */
 export function formatComparisons(
 	total: number,
 	[main, ...chain]: ShownComparison[],
-	joiner = "&"
+	joiner = "&",
+	value = total
 ): string {
 	const shown = ({ compare, label }: ShownComparison) =>
-		`${comparedSign(compare, total)} ${formatCompared(compare)}\`${label ?? ""}`;
+		`${comparedSign(compare, value)} ${formatCompared(compare)}\`${label ?? ""}`;
 	const chained = chain.map((c) => ` ${joiner} \`${shown(c)}`).join("");
 	return `\`[${total}] ${shown(main)}${chained}`;
 }
@@ -178,11 +183,13 @@ export class DiscordPresenter extends DicelettePresenter {
 	protected override roll(roll: AnyRoll): string {
 		const compare = this.#compare ?? treeCompare(roll);
 		const exploding = this.#explodingSuccess;
-		const total = exploding
+		// Verdicts use the unrounded value (`1d1/3>=0.333`), the display the rounded total.
+		const value = exploding
 			? countExplodingSuccesses(roll, exploding.sign, exploding.value)
-			: rolledTotal(roll);
+			: mainResult(roll.result).value;
+		const total = roundTotal(value);
 		const success = compare
-			? matchComparison(compare.sign, total, compare.value)
+			? matchComparison(compare.sign, value, compare.value)
 			: undefined;
 		const resolved = resolvedNotation(roll);
 		const written = exploding
@@ -204,14 +211,14 @@ export class DiscordPresenter extends DicelettePresenter {
 				notation: code(`${written}${counted.sign}${counted.value}`),
 				details,
 				dice,
-				total: `\` [${matchComparison(counted.sign, total, counted.value) ? 1 : 0}] \``,
+				total: `\` [${matchComparison(counted.sign, value, counted.value) ? 1 : 0}] \``,
 			});
 		return this.render({
 			verdict: this.#verdict?.(roll, success),
 			notation: `${code(written)}${resolved ? ` | ${code(resolved)}` : ""}`,
 			details,
 			dice,
-			total: this.#total?.(roll) ?? this.total(total, compare),
+			total: this.#total?.(roll) ?? this.total(total, value, compare),
 		});
 	}
 
@@ -234,10 +241,10 @@ export class DiscordPresenter extends DicelettePresenter {
 		return member.flags.includes("drop") ? strike(text) : text;
 	}
 
-	private total(total: number, compare?: Compare): string {
+	private total(total: number, value: number, compare?: Compare): string {
 		const comparisons = this.#comparisons ?? (compare ? [{ compare }] : undefined);
 		if (!comparisons?.length) return `\` [${total}] \``;
-		return formatComparisons(total, comparisons, this.#joiner);
+		return formatComparisons(total, comparisons, this.#joiner, value);
 	}
 }
 

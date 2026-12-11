@@ -75,14 +75,16 @@ export function resolveStatVariables(
 
 /** Replaces resolved `$key` variables by their original stat name, for display. */
 export function labelStatVariables(text: string, labels: Record<string, string>): string {
-	return text.replace(VARIABLE_PATTERN, (match, key: string) => labels[key] ?? match);
+	return text.replace(VARIABLE_PATTERN, (match, key: string) =>
+		Object.hasOwn(labels, key) ? labels[key] : match
+	);
 }
 
 /** Replaces resolved `$key` variables by their value, for places the library can't read them. */
 export function inlineStatVariables(text: string, variables?: StatVariables): string {
 	if (!variables) return text;
 	return text.replace(VARIABLE_PATTERN, (match, key: string, offset: number) => {
-		if (!(key in variables.data)) return match;
+		if (!Object.hasOwn(variables.data, key)) return match;
 		const value = variables.data[key];
 		// A bare negative would change the parsing: `-2**2`, `1d20--2`.
 		const after = text.slice(offset + match.length);

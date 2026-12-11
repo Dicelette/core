@@ -31,8 +31,11 @@ export class DicelettePresenter extends presenters.TextPresenter {
 
 	protected notation(roll: AnyRoll): string {
 		let notation = roll.notation;
-		if (roll.result.type === "comparison")
-			notation = notation.slice(0, notation.lastIndexOf(` ${roll.result.node.op} `));
+		if (roll.result.type === "comparison") {
+			const op = new RegExp(`\\s*${RegExp.escape(roll.result.node.op)}\\s*`, "g");
+			const at = [...notation.matchAll(op)].at(-1)?.index;
+			if (at !== undefined) notation = notation.slice(0, at);
+		}
 		return labelStatVariables(
 			notation
 				.replaceAll(NOTATION_PATTERN.CURLY_BRACES, (match) =>
@@ -188,23 +191,29 @@ export function roundTotal(value: number): number {
 }
 
 /** Every dice pool of a result, in notation order. */
-export function collectPools(result: results.ExpressionResult): results.PoolResult[] {
+export function collectPools(
+	result: results.ExpressionResult,
+	keptOnly?: boolean
+): results.PoolResult[] {
+	const collect = (child: results.ExpressionResult) => collectPools(child, keptOnly);
 	switch (result.type) {
 		case "pool":
 			return [result];
 		case "group":
-			return result.members.flatMap((member) => collectPools(member.result));
+			return result.members
+				.filter((member) => !keptOnly || member.useInTotal)
+				.flatMap((member) => collect(member.result));
 		case "binary":
 		case "comparison":
-			return [...collectPools(result.left), ...collectPools(result.right)];
+			return [...collect(result.left), ...collect(result.right)];
 		case "unary":
-			return collectPools(result.operand);
+			return collect(result.operand);
 		case "paren":
-			return collectPools(result.inner);
+			return collect(result.inner);
 		case "function":
-			return result.args.flatMap(collectPools);
+			return result.args.flatMap(collect);
 		case "conditional":
-			return collectPools(result.selectedResult);
+			return collect(result.selectedResult);
 		default:
 			return [];
 	}

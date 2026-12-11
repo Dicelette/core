@@ -45,11 +45,10 @@ export function findBestStatMatch<T>(
 	similarityThreshold = MIN_THRESHOLD_MATCH
 ): T | undefined {
 	// Exact match
-	const exact = normalizedStats.get(searchTerm);
-	if (exact) return exact;
+	if (normalizedStats.has(searchTerm)) return normalizedStats.get(searchTerm);
 
 	const abbreviated = findAbbreviation(searchTerm, normalizedStats);
-	if (abbreviated) return abbreviated;
+	if (abbreviated !== undefined) return abbreviated;
 
 	// Partial match: prefix match, then pick the most similar
 	const candidates: Array<[T, number]> = [];
@@ -131,7 +130,7 @@ export function replaceUnknown(
 ) {
 	return dice
 		.replace(REMOVER_PATTERN.STAT_MATCHER, (match, name: string) => {
-			if (known && name in known) return match;
+			if (known && Object.hasOwn(known, name)) return match;
 			const hasOpen = match.startsWith("(");
 			const hasClose = match.endsWith(")");
 			if (hasOpen && hasClose) return replacer;
@@ -151,7 +150,7 @@ export function verifyStatMatcherPattern(
 	const unknown = Array.from(
 		dice.matchAll(new RegExp(REMOVER_PATTERN.STAT_MATCHER.source, "giu")),
 		(m) => m
-	).filter((m) => !(known && m[1] in known));
+	).filter((m) => !(known && Object.hasOwn(known, m[1])));
 	if (unknown.length) {
 		if (replaceUnknow) return replaceUnknown(dice, replaceUnknow, known);
 		const stats = unknown.map((m) => `\`${m[0]}\``).join(", ");

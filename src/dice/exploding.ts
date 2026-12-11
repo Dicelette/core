@@ -1,7 +1,7 @@
 import type { Roll } from "@dice-roller/rpg-dice-roller";
 import { evaluate } from "mathjs";
 import type { Compare } from "../interfaces";
-import { collectDieValues, mainResult } from "./roller";
+import { collectPools, mainResult } from "./roller";
 import { matchComparison } from "./signs";
 
 export type ExplodingSuccess = {
@@ -65,7 +65,9 @@ export function countExplodingSuccesses(
 	sign: Compare["sign"],
 	value: number
 ): number {
-	return collectDieValues(mainResult(diceRoll.result)).filter((current) =>
-		matchComparison(sign, current, value)
-	).length;
+	// Only the exploding pools that were rolled: an untaken branch or another pool doesn't count.
+	return collectPools(mainResult(diceRoll.result))
+		.filter((pool) => pool.node?.modifiers?.some((mod) => mod.name === "explode"))
+		.flatMap((pool) => pool.rolls.map((die) => die.value))
+		.filter((current) => matchComparison(sign, current, value)).length;
 }

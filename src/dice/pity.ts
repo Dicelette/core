@@ -1,4 +1,5 @@
 import type { Roll } from "@dice-roller/rpg-dice-roller";
+import { DiceTypeError } from "../errors";
 import type { Compare } from "../interfaces";
 import { canComparisonSucceed } from "./compare";
 import { rolledTotal } from "./roller";
@@ -10,21 +11,26 @@ const MAX_REROLL = 100;
 export function handlePitySystem(
 	diceRoll: Roll,
 	compare: Compare,
-	maxTotal: number | null
+	bounds: { min: number | null; max: number | null } | null
 ): { rerollCount: number; roll: Roll } {
 	const succeeded = (roll: Roll) =>
 		roll.result.type === "comparison"
 			? roll.result.value === 1
 			: matchComparison(compare.sign, rolledTotal(roll), compare.value);
 	if (
-		(maxTotal !== null && !canComparisonSucceed(maxTotal, compare)) ||
+		(bounds?.max != null &&
+			!canComparisonSucceed(bounds.max, compare, bounds.min ?? undefined)) ||
 		succeeded(diceRoll)
 	)
 		return { rerollCount: 0, roll: diceRoll };
 	let roll = diceRoll;
 	let rerollCount = 0;
 	while (!succeeded(roll) && rerollCount < MAX_REROLL) {
-		roll = roll.reroll();
+		try {
+			roll = roll.reroll();
+		} catch (error) {
+			throw new DiceTypeError(roll.notation, "roll", error);
+		}
 		rerollCount++;
 	}
 	return { rerollCount, roll };

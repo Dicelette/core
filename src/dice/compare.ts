@@ -135,20 +135,22 @@ export function canComparisonSucceed(
 	compare: ComparedValue,
 	minRollValue?: number
 ): boolean {
+	// Without a known minimum, only the maximum can rule a success out.
+	const min = minRollValue ?? Number.NEGATIVE_INFINITY;
 	switch (compare.sign) {
 		case ">":
 			return maxRollValue > compare.value;
 		case ">=":
 			return maxRollValue >= compare.value;
 		case "<":
-			return compare.value > (minRollValue ?? 1);
+			return compare.value > min;
 		case "<=":
-			return compare.value >= (minRollValue ?? 1);
+			return compare.value >= min;
 		case "=":
 		case "==":
-			return maxRollValue >= compare.value && compare.value >= (minRollValue ?? 1);
+			return maxRollValue >= compare.value && compare.value >= min;
 		case "!=":
-			return maxRollValue !== compare.value || (minRollValue ?? 1) !== compare.value;
+			return maxRollValue !== compare.value || min !== compare.value;
 		default:
 			return true;
 	}
