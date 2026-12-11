@@ -1,4 +1,6 @@
 /** biome-ignore-all lint/style/useNamingConvention: <explanation> */
+import { presenters, type results } from "@dice-roller/rpg-dice-roller";
+
 export const COMMENT_REGEX = /\s+(#|\/{2}|\[|\/\*)(?<comment>.*)/gi;
 const POINT_MODIFIER = "(?:[\\d)}](?:cs|cf|ro|r|f|uo|u)|!!?p)";
 /** Modifiers taking a compare point (`cs>19`, `>4f<3`, `r<2`): a sign right after them belongs to the library. */
@@ -90,6 +92,13 @@ export const DISCORD_FLAG_SYMBOLS = {
 	"target-failure": "✗",
 	drop: "",
 } as const;
+/** Symbol of each die flag; an empty string hides it. */
+export type FlagSymbols = Partial<Record<results.ResultFlag, string>>;
+/** Every die flag as shown on Discord, in library order. */
+export const DISCORD_FLAG_DEFAULTS: Readonly<Record<results.ResultFlag, string>> = {
+	...presenters.DEFAULT_FLAG_SYMBOLS,
+	...DISCORD_FLAG_SYMBOLS,
+};
 /** Combining long stroke, striking a dropped die through (`5̶`). */
 export const STRIKETHROUGH = "\u0336";
 
