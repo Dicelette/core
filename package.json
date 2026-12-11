@@ -34,7 +34,7 @@
 	"author": "Mara-Li",
 	"license": "GPL-3.0-only",
 	"dependencies": {
-		"@dice-roller/rpg-dice-roller": "^6.0.0-beta.15",
+		"@dice-roller/rpg-dice-roller": "^6.0.0-beta.17",
 		"mathjs": "^15.3.0",
 		"moment": "^2.31.0",
 		"random-js": "^2.1.0",
