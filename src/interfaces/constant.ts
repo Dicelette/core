@@ -1,6 +1,6 @@
 /** biome-ignore-all lint/style/useNamingConvention: <explanation> */
 export const COMMENT_REGEX = /\s+(#|\/{2}|\[|\/\*)(?<comment>.*)/gi;
-const POINT_MODIFIER = "[\\d)}](?:cs|cf|ro|r|f|uo|u)";
+const POINT_MODIFIER = "(?:[\\d)}](?:cs|cf|ro|r|f|uo|u)|!!?p)";
 /** Modifiers taking a compare point (`cs>19`, `>4f<3`, `r<2`): a sign right after them belongs to the library. */
 export const COMPARE_POINT_MODIFIER = new RegExp(`${POINT_MODIFIER}$`);
 /** A variable in a library compare point (`cs>$x`, `r<$x`, `!>=$x`), where only numbers are accepted. */
@@ -14,6 +14,8 @@ export const SIGN_REGEX = new RegExp(SIGNS);
 export const SIGN_REGEX_SPACE = new RegExp(`(${SIGNS})(\\S+)`);
 
 export const SYMBOL_DICE = "&";
+/** Comma separating the sub-rolls of a group (`{1d6, 1d8}`), not the arguments of a function. */
+export const GROUP_SEPARATOR = /,(?![^(]*\))/;
 
 export const DETECT_CRITICAL = /\{\*?c[fs]:([<>=]|!=)+(.+?)}/gim;
 export const OPTIONAL_COMMENT = /\s+(#|\/{2}|\[|\/\*)?(?<comment>.*)/gi;

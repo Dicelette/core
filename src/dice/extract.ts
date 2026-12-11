@@ -1,4 +1,10 @@
-import { type Modifier, REMOVER_PATTERN, type Sign, SortOrder } from "../interfaces";
+import {
+	GROUP_SEPARATOR,
+	type Modifier,
+	REMOVER_PATTERN,
+	type Sign,
+	SortOrder,
+} from "../interfaces";
 import { replaceFormulaInDice } from "../similarities";
 import { standardizeDice } from "../utils";
 import { type ExplodingSuccess, normalizeExplodingSuccess } from "./exploding";
@@ -46,13 +52,13 @@ export function prepareDice(diceInput: string): PreparedDice {
 	}
 
 	// Simple curly braces (e.g. {1d20+5>10}) get unwrapped; dice pool notation (e.g. {2d6>4},
-	// a comparison with no modifiers) stays wrapped for target-success counting instead.
+	// a comparison with no modifiers) and roll groups (`{1d6, 1d8}`) stay wrapped for the library.
 	let isSimpleCurly = false;
 	if (!isCurlyBulk && !hasSharedSeparator && dice.match(/^\{.*\}$/)) {
 		const innerContent = dice.slice(1, -1);
 		const hasModifiers = innerContent.match(/[+\-*/%^]/);
 		const hasComparison = innerContent.match(/(([><=!]+\d+f)|([><=]|!=)+\d+)/);
-		if (!(hasComparison && !hasModifiers)) {
+		if (!(hasComparison && !hasModifiers) && !GROUP_SEPARATOR.test(innerContent)) {
 			dice = innerContent;
 			isSimpleCurly = true;
 		}
