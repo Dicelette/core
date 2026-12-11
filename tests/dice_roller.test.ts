@@ -82,6 +82,11 @@ describe("target success / failure", () => {
 		expect(result.compare).toMatchObject({ sign, value });
 		expect(result.total).toBe(total);
 	});
+	it("4d6>4d2 compares the total with a 4d2 roll", () => {
+		const result = roll("4d6>4d2", [5, 6, 2, 5, 1, 2, 1, 2]);
+		expect(result.dice).toBe("4d6");
+		expect(result.compare).toMatchObject({ sign: ">", originalDice: "4d2" });
+	});
 });
 
 describe("critical success / failure", () => {
