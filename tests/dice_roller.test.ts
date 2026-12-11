@@ -65,6 +65,8 @@ describe("target success / failure", () => {
 		["4d6>4f<3", [1, 2, 3, 6], "4d6>4f<3: [1_, 2_, 3, 6*] = -1", -1],
 		["2d6>2f<5", [3, 1], "2d6>2f<5: [3_, 1_] = -2", -2],
 		["{2d6>4}", [5, 2], "2d6>4: [5*, 2] = 1", 1],
+		["4d6>4kh2", [5, 6, 2, 5], "4d6>4kh2: [5d*, 6*, 2d, 5*] = 2", 2],
+		["4d6>=4dl1", [5, 6, 2, 5], "4d6>=4dl1: [5*, 6*, 2d, 5*] = 3", 3],
 	]);
 
 	// A lone sign is a Dicelette comparison on the total, not a target.
@@ -74,6 +76,7 @@ describe("target success / failure", () => {
 		["4d3<2", [1, 3, 2, 1], "<", 2, 7],
 		["5d8>=5", [2, 4, 6, 3, 8], ">=", 5, 23],
 		["6d10<=4", [7, 2, 10, 3, 3, 4], "<=", 4, 29],
+		["4d6kh2>4", [5, 6, 2, 5], ">", 4, 11],
 	])("%s compares the total", (notation, faces, sign, value, total) => {
 		const result = roll(notation, faces);
 		expect(result.compare).toMatchObject({ sign, value });

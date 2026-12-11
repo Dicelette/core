@@ -3,6 +3,8 @@ export const COMMENT_REGEX = /\s+(#|\/{2}|\[|\/\*)(?<comment>.*)/gi;
 const POINT_MODIFIER = "(?:[\\d)}](?:cs|cf|ro|r|f|uo|u)|!!?p)";
 /** Modifiers taking a compare point (`cs>19`, `>4f<3`, `r<2`): a sign right after them belongs to the library. */
 export const COMPARE_POINT_MODIFIER = new RegExp(`${POINT_MODIFIER}$`);
+/** A target followed by pool modifiers (`4d6>4kh2`): the sign belongs to the library. */
+export const TARGET_WITH_MODIFIER = /^\d+(?:\.\d+)?(?:k[hl]?|d[hl]|min|max|c[sf]|ro?|uo?|s[ad]?|!)/;
 /** A variable in a library compare point (`cs>$x`, `r<$x`, `!>=$x`), where only numbers are accepted. */
 export const COMPARE_POINT_VARIABLE = new RegExp(
 	`(?<=(?:${POINT_MODIFIER}|!{1,2}p?)(?:[<>]=?|!?=|<>))\\$[a-zA-Z_]\\w*`,
