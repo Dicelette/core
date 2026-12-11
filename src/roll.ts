@@ -559,26 +559,33 @@ function rollSharedComparison(
 	};
 }
 
-/** Whether a shared comparison can't vary over every main roll value: the formula's bounds at the
- * main roll's extremes (default engine, so seeded rolls are untouched). False when unknown. */
+/** Most main roll values checked for a shared comparison's triviality. */
+const MAX_TRIVIAL_SAMPLES = 100;
+
+/** Whether a shared comparison can't vary: the formula's bounds over every integer main value
+ * (default engine, so seeded rolls are untouched). False when the range is unknown, fractional or too wide. */
 function sharedTrivial(
 	formula: string,
 	compare: Compare,
 	mainBounds?: { min: number; max: number }
 ): boolean {
 	if (!mainBounds) return false;
-	const ends = [mainBounds.min, mainBounds.max].map((value) =>
-		rollSharedFormula(formula, value, "", null)
-	);
-	const mins = ends.map((end) => end?.minTotal);
-	const maxs = ends.map((end) => end?.maxTotal);
-	if ([...mins, ...maxs].some((bound) => bound === null || bound === undefined))
+	const { min, max } = mainBounds;
+	if (
+		!Number.isInteger(min) ||
+		!Number.isInteger(max) ||
+		max - min >= MAX_TRIVIAL_SAMPLES
+	)
 		return false;
-	return isTrivialComparison(
-		Math.max(...(maxs as number[])),
-		Math.min(...(mins as number[])),
-		compare
-	);
+	let low = Number.POSITIVE_INFINITY;
+	let high = Number.NEGATIVE_INFINITY;
+	for (let value = min; value <= max; value++) {
+		const rolled = rollSharedFormula(formula, value, "", null);
+		if (rolled?.minTotal == null || rolled.maxTotal == null) return false;
+		low = Math.min(low, rolled.minTotal);
+		high = Math.max(high, rolled.maxTotal);
+	}
+	return isTrivialComparison(high, low, compare);
 }
 
 /** `N: D = T` → `N>5: D>5 = T`, the text format of compared segments. */

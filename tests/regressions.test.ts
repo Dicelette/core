@@ -176,3 +176,41 @@ describe("second review", () => {
 			expect(core.roll("1d1;&+1d2>=3", undefined, true)?.result).toContain("✓");
 	});
 });
+
+describe("third review", () => {
+	it("keeps the rerolled face as natural", () => {
+		for (let i = 0; i < 20; i++)
+			expect(core.naturalDice(core.createRoller().roll("1d2r=1"))).toEqual([2]);
+		expect(core.naturalDice(core.createRoller().roll("1d1min20"))).toEqual([1]);
+	});
+
+	it("cuts the notation at the root comparison", () => {
+		const text = core.createRoller().roll("1d1+0 >= (1d1+0>=1)").present();
+		expect(text.startsWith("1d1+0:")).toBe(true);
+	});
+
+	it("doesn't infer triviality from the range ends alone", () => {
+		expect(core.roll("1d6;(&-1)*(&-6)>=0")?.trivial).toBeUndefined();
+		expect(core.roll("1d6;&+10>=5")?.trivial).toBe(true);
+	});
+
+	it("keeps precedence around critical blocks", () => {
+		expect(core.evaluateFormulaWithCriticals("5{cs:>=5}*2")).toBe("10{cs:>=5}");
+		expect(core.evaluateFormulaWithCriticals("5{cs:>=5}^2")).toBe("25{cs:>=5}");
+		expect(core.evaluateFormulaWithCriticals("(2+3){cs:>=5}*2")).toBe("10{cs:>=5}");
+		expect(core.evaluateFormulaWithCriticals("true?(false?1{cs:>=1}:3{cf:<=3}):2")).toBe(
+			"3{cf:<=3}"
+		);
+	});
+
+	it("keeps a __proto__ stat", () => {
+		const variables = core.createStatVariables(JSON.parse('{"__proto__":3}'));
+		expect(Object.hasOwn(variables.data, "__proto__")).toBe(true);
+		expect(variables.data.__proto__).toBe(3);
+	});
+
+	it("protects negative stats before a spaced exponent", () => {
+		const variables = core.createStatVariables({ neg: -2 });
+		expect(core.inlineStatVariables("1d1+$neg ** 2", variables)).toBe("1d1+(-2) ** 2");
+	});
+});

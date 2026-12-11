@@ -19,6 +19,27 @@ import { labelStatVariables, type StatVariables } from "../variables";
 
 type AnyRoll = Roll<unknown, "sync" | "async">;
 
+/** Last `op` outside brackets: the root comparison of `1d1 >= (1d1>=1)`. */
+function rootOperatorIndex(notation: string, op: string): number | undefined {
+	let depth = 0;
+	let found: number | undefined;
+	for (let i = 0; i < notation.length; i++) {
+		const char = notation[i];
+		if ("([{".includes(char)) depth++;
+		else if (")]}".includes(char)) depth--;
+		else if (
+			depth === 0 &&
+			notation.startsWith(op, i) &&
+			!"<>=!".includes(notation[i - 1] ?? "") &&
+			!"<>=".includes(notation[i + op.length] ?? "")
+		) {
+			found = i;
+			i += op.length - 1;
+		}
+	}
+	return found;
+}
+
 /** Text output parsed downstream by the bot: keeps v5 critical markers, drops `{}` and `sa`/`sd`.
  * Variables show their original stat name in the notation and their value in the result. */
 export class DicelettePresenter extends presenters.TextPresenter {
@@ -32,9 +53,8 @@ export class DicelettePresenter extends presenters.TextPresenter {
 	protected notation(roll: AnyRoll): string {
 		let notation = roll.notation;
 		if (roll.result.type === "comparison") {
-			const op = new RegExp(`\\s*${RegExp.escape(roll.result.node.op)}\\s*`, "g");
-			const at = [...notation.matchAll(op)].at(-1)?.index;
-			if (at !== undefined) notation = notation.slice(0, at);
+			const at = rootOperatorIndex(notation, roll.result.node.op);
+			if (at !== undefined) notation = notation.slice(0, at).trimEnd();
 		}
 		return labelStatVariables(
 			notation

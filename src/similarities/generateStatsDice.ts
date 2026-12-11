@@ -182,16 +182,16 @@ export function replaceFormulaInDice(dice: string) {
 export function evaluateFormulaWithCriticals(formula: string): string | undefined {
 	const criticals: string[] = [];
 	const evaluated = new Set<number>();
-	// mathjs only evaluates the taken branch of a ternary, so each block reports itself through a zero term.
-	const marked = rollDiceInFormula(formula).replace(
-		REMOVER_PATTERN.CRITICAL_BLOCK,
-		(block) => `+${CRITICAL_MARKER}(${criticals.push(evaluateCritical(block)) - 1})`
+	// mathjs only evaluates the taken branch of a ternary: each block wraps its operand to report itself.
+	const marked = markCriticals(
+		rollDiceInFormula(formula),
+		(block) => criticals.push(evaluateCritical(block)) - 1
 	);
 	try {
 		const value = evaluate(marked, {
-			[CRITICAL_MARKER]: (index: number) => {
+			[CRITICAL_MARKER]: (index: number, operand: number) => {
 				evaluated.add(index);
-				return 0;
+				return operand;
 			},
 		});
 		return `${value}${criticals.filter((_, i) => evaluated.has(i)).join("")}`;
@@ -201,6 +201,35 @@ export function evaluateFormulaWithCriticals(formula: string): string | undefine
 }
 
 const CRITICAL_MARKER = "__critical";
+
+/** `5{cs:>=5}*2` → `__critical(0, 5)*2`: the marker takes the operand before each block, keeping precedence. */
+function markCriticals(text: string, mark: (block: string) => number): string {
+	let out = "";
+	let last = 0;
+	for (const match of text.matchAll(
+		new RegExp(REMOVER_PATTERN.CRITICAL_BLOCK.source, "gi")
+	)) {
+		const before = `${out}${text.slice(last, match.index)}`.trimEnd();
+		const start = operandStart(before);
+		out = `${before.slice(0, start)}${CRITICAL_MARKER}(${mark(match[0])}, ${before.slice(start) || 0})`;
+		last = match.index + match[0].length;
+	}
+	return `${out}${text.slice(last)}`;
+}
+
+/** Start of the operand ending `text`: a number, a name, or a bracketed group with its function name. */
+function operandStart(text: string): number {
+	let i = text.length;
+	if (text[i - 1] === ")") {
+		for (let depth = 0; --i >= 0; ) {
+			if (text[i] === ")") depth++;
+			else if (text[i] === "(" && --depth === 0) break;
+		}
+		i = Math.max(i, 0);
+	}
+	while (i > 0 && /[\w.]/.test(text[i - 1])) i--;
+	return i;
+}
 
 function evaluateCritical(block: string) {
 	const parsed = DETECT_CRITICAL_ALL.exec(block);

@@ -44,14 +44,15 @@ export function createStatVariables(
 			"duplicate_stats"
 		);
 	const names = new Map(displayNames.map((name) => [toVariableKey(name), name]));
-	const data: Record<string, number> = {};
-	const labels: Record<string, string> = {};
-	for (const [name, value] of Object.entries(stats)) {
+	const entries = Object.entries(stats).map(([name, value]) => {
 		const key = toVariableKey(name);
-		data[key] = value;
-		labels[key] = names.get(key) ?? name;
-	}
-	return { data, labels };
+		return { key, value, label: names.get(key) ?? name };
+	});
+	// `fromEntries` creates own properties, even for a `__proto__` stat.
+	return {
+		data: Object.fromEntries(entries.map(({ key, value }) => [key, value])),
+		labels: Object.fromEntries(entries.map(({ key, label }) => [key, label])),
+	};
 }
 
 const statMatcher = () => new RegExp(REMOVER_PATTERN.STAT_MATCHER.source, "giu");
@@ -89,7 +90,7 @@ export function inlineStatVariables(text: string, variables?: StatVariables): st
 		// A bare negative would change the parsing: `-2**2`, `1d20--2`.
 		const after = text.slice(offset + match.length);
 		const needsParens =
-			value < 0 && (/^(?:\*\*|\^)/.test(after) || text[offset - 1] === "-");
+			value < 0 && (/^\s*(?:\*\*|\^)/.test(after) || text[offset - 1] === "-");
 		return needsParens ? `(${value})` : value.toString();
 	});
 }

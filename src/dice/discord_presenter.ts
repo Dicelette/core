@@ -51,9 +51,17 @@ export interface DiscordPresenterOptions {
 /** Kept natural faces, used for natural criticals: dice and group members dropped by `kh`/`dl`
  * don't count, and `min`/`max` don't change the face. */
 export function naturalDice(roll: AnyRoll): number[] {
-	return collectPools(mainResult(roll.result), true).flatMap((pool) =>
-		pool.rolls.filter((die) => die.useInTotal).map((die) => die.initialValue ?? die.value)
-	);
+	return collectPools(mainResult(roll.result), true).flatMap((pool) => {
+		// `initialValue` is the face before a reroll too: only trusted when nothing rerolls.
+		const rerolls = pool.node?.modifiers?.some((mod) => mod.name === "re-roll");
+		return pool.rolls
+			.filter((die) => die.useInTotal)
+			.map((die) =>
+				!rerolls && (die.flags.includes("min") || die.flags.includes("max"))
+					? die.initialValue
+					: die.value
+			);
+	});
 }
 
 /** Notation with dynamic quantities and sides resolved (`1d(10+5)` → `1d15`), or undefined if none. */
