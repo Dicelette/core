@@ -1,8 +1,13 @@
 /** biome-ignore-all lint/style/useNamingConvention: <explanation> */
+import { presenters, type results } from "@dice-roller/rpg-dice-roller";
+
 export const COMMENT_REGEX = /\s+(#|\/{2}|\[|\/\*)(?<comment>.*)/gi;
-const POINT_MODIFIER = "[\\d)}](?:cs|cf|ro|r|f|uo|u)";
+const POINT_MODIFIER = "(?:[\\d)}](?:cs|cf|ro|r|f|uo|u)|!!?p)";
 /** Modifiers taking a compare point (`cs>19`, `>4f<3`, `r<2`): a sign right after them belongs to the library. */
 export const COMPARE_POINT_MODIFIER = new RegExp(`${POINT_MODIFIER}$`);
+/** A target followed by pool modifiers or a matching set (`4d6>4kh2`, `6d10>=6#2`): the sign belongs to the library. */
+export const TARGET_WITH_MODIFIER =
+	/^\d+(?:\.\d+)?(?:k[hl]?|d[hl]|min|max|c[sf]|ro?|uo?|s[ad]?|!|#)/;
 /** A variable in a library compare point (`cs>$x`, `r<$x`, `!>=$x`), where only numbers are accepted. */
 export const COMPARE_POINT_VARIABLE = new RegExp(
 	`(?<=(?:${POINT_MODIFIER}|!{1,2}p?)(?:[<>]=?|!?=|<>))\\$[a-zA-Z_]\\w*`,
@@ -52,7 +57,6 @@ export const BULK_PREFIX = /^\s*\d+#/;
 
 export const NOTATION_PATTERN = {
 	/** Group braces, but not custom dice faces (`d{1,1,2,5}`). */
-	CURLY_BRACES: /d\{[^}]*\}|[{}]/g,
 	IMPLICIT_SINGLE_DIE: /(^|[^\w)])d(\d)/g,
 	SORT_SUFFIX: /([\d)%F}!])s[ad]/g,
 } as const;
@@ -88,6 +92,13 @@ export const DISCORD_FLAG_SYMBOLS = {
 	"target-failure": "✗",
 	drop: "",
 } as const;
+/** Symbol of each die flag; an empty string hides it. */
+export type FlagSymbols = Partial<Record<results.ResultFlag, string>>;
+/** Every die flag as shown on Discord, in library order. */
+export const DISCORD_FLAG_DEFAULTS: Readonly<Record<results.ResultFlag, string>> = {
+	...presenters.DEFAULT_FLAG_SYMBOLS,
+	...DISCORD_FLAG_SYMBOLS,
+};
 /** Combining long stroke, striking a dropped die through (`5̶`). */
 export const STRIKETHROUGH = "\u0336";
 
