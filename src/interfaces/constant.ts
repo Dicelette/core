@@ -2,8 +2,9 @@
 import { presenters, type results } from "@dice-roller/rpg-dice-roller";
 
 export const COMMENT_REGEX = /\s+(#|\/{2}|\[|\/\*)(?<comment>.*)/gi;
-const POINT_MODIFIER = "(?:[\\d)}](?:cs|cf|ro|r|f|uo|u)|!!?p)";
-/** Modifiers taking a compare point (`cs>19`, `>4f<3`, `r<2`): a sign right after them belongs to the library. */
+const LIMIT = "\\d*(?::\\d+)?";
+const POINT_MODIFIER = `(?:[\\d)}](?:cs|cf|f|(?:ro|r|uo|u)${LIMIT})|!!?(?:p${LIMIT}|\\d+(?::\\d+)?|:\\d+))`;
+/** Modifiers taking a compare point (`cs>19`, `>4f<3`, `r2:3<2`, `!1>4`): a sign right after them belongs to the library. */
 export const COMPARE_POINT_MODIFIER = new RegExp(`${POINT_MODIFIER}$`);
 /** A sign right after an explode (`6d6!>=4`, `!!>4`): its compare point, never a comparison. */
 export const EXPLODE_COMPARE_POINT = /!$/;
