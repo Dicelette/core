@@ -192,4 +192,27 @@ describe("Discord flags", () => {
 		expect(details("1d20cf>=1")).toMatch(/\[\d+▼\]/);
 		expect(details("2d6>=1f<1")).toMatch(/\[\d✓, \d✓\]/);
 	});
+
+	it("overrides flag symbols", () => {
+		const present = (
+			dice: string,
+			flagSymbols: core.FlagSymbols,
+			countedCompare?: core.Compare
+		) =>
+			core
+				.roll(dice)!
+				.rolls![0].present(new core.DiscordPresenter({ flagSymbols, countedCompare }));
+		expect(present("1d20cs>=1", { "critical-success": "$&!" })).toMatch(/\[\d+\$&!\]/);
+		expect(present("1d20cs>=1", { "critical-success": "" })).toMatch(/\[\d+\]/);
+		expect(present("2d6kh1", { drop: "x" })).toMatch(/\d̶x/);
+		expect(present("1d20", { "target-success": "+" }, { sign: ">=", value: 1 })).toMatch(
+			/\[\d+\+\]/
+		);
+	});
+
+	it("lists every flag with its Discord default", () => {
+		expect(core.DISCORD_FLAG_DEFAULTS["critical-success"]).toBe("▲");
+		expect(core.DISCORD_FLAG_DEFAULTS.explode).toBe("!");
+		expect(Object.keys(core.DISCORD_FLAG_DEFAULTS)).toHaveLength(16);
+	});
 });

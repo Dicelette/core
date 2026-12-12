@@ -15,6 +15,7 @@ import {
 	SHARED_VARIABLE,
 	TEXT_FLAG_SYMBOLS,
 } from "../interfaces/constant";
+import { hasTopLevelComma } from "../utils";
 import { labelStatVariables, type StatVariables } from "../variables";
 
 type AnyRoll = Roll<unknown, "sync" | "async">;
@@ -40,7 +41,28 @@ function rootOperatorIndex(notation: string, op: string): number | undefined {
 	return found;
 }
 
-/** Text output parsed downstream by the bot: keeps v5 critical markers, drops `{}` and `sa`/`sd`.
+/** Drops the braces of single groups (`{4d6}`), keeps those of roll groups (`{1d6, 1d8}`) and custom dice. */
+function stripSingleGroupBraces(notation: string): string {
+	const removed = new Set<number>();
+	const open: number[] = [];
+	for (let i = 0; i < notation.length; i++) {
+		const char = notation[i];
+		if (char === "{") {
+			open.push(notation[i - 1] === "d" ? -1 : i);
+		} else if (char === "}") {
+			const start = open.pop();
+			if (
+				start !== undefined &&
+				start >= 0 &&
+				!hasTopLevelComma(notation.slice(start + 1, i))
+			)
+				removed.add(start).add(i);
+		}
+	}
+	return [...notation].filter((_, i) => !removed.has(i)).join("");
+}
+
+/** Text output parsed downstream by the bot: keeps v5 critical markers, drops single-group `{}` and `sa`/`sd`.
  * Variables show their original stat name in the notation and their value in the result. */
 export class DicelettePresenter extends presenters.TextPresenter {
 	constructor(
@@ -57,11 +79,7 @@ export class DicelettePresenter extends presenters.TextPresenter {
 			if (at !== undefined) notation = notation.slice(0, at).trimEnd();
 		}
 		return labelStatVariables(
-			notation
-				.replaceAll(NOTATION_PATTERN.CURLY_BRACES, (match) =>
-					match.length > 1 ? match : ""
-				)
-				.replaceAll(NOTATION_PATTERN.SORT_SUFFIX, "$1"),
+			stripSingleGroupBraces(notation).replaceAll(NOTATION_PATTERN.SORT_SUFFIX, "$1"),
 			this.labels
 		);
 	}
@@ -92,7 +110,8 @@ export class DicelettePresenter extends presenters.TextPresenter {
 	}
 
 	protected override group(result: results.GroupResult): string {
-		return result.members.map((member) => this.member(member)).join(", ");
+		const members = result.members.map((member) => this.member(member)).join(", ");
+		return result.members.length > 1 ? `{${members}}` : members;
 	}
 }
 

@@ -77,3 +77,14 @@ export function createCriticalCustom(
 	else customDice += comparaison;
 	return diceTypeRandomParse(customDice, template, engine);
 }
+
+/** A comma separating group members (`1d6, 1d8`), outside function arguments and nested groups. */
+export function hasTopLevelComma(content: string): boolean {
+	let depth = 0;
+	for (const char of content) {
+		if ("({".includes(char)) depth++;
+		else if (")}".includes(char)) depth--;
+		else if (char === "," && depth === 0) return true;
+	}
+	return false;
+}

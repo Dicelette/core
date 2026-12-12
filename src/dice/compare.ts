@@ -7,7 +7,11 @@ import {
 	SIGN_REGEX,
 	SIGN_REGEX_SPACE,
 } from "../interfaces";
-import { COMPARE_POINT_MODIFIER, TARGET_SUCCESS } from "../interfaces/constant";
+import {
+	COMPARE_POINT_MODIFIER,
+	TARGET_SUCCESS,
+	TARGET_WITH_MODIFIER,
+} from "../interfaces/constant";
 import { roll } from "../roll";
 import { isNumber } from "../utils";
 
@@ -90,7 +94,8 @@ export function isDiceletteComparison(
 	return (
 		depth === 0 &&
 		!/[<>=:?]/.test(compareRegex[2]) &&
-		!COMPARE_POINT_MODIFIER.test(compareRegex[2])
+		!COMPARE_POINT_MODIFIER.test(compareRegex[2]) &&
+		!TARGET_WITH_MODIFIER.test(compareRegex[2])
 	);
 }
 

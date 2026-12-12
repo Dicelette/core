@@ -4,6 +4,7 @@ import {
 	DISCORD_FLAG_SYMBOLS,
 	DISPLAY_SIGN,
 	FAILED_SIGN,
+	type FlagSymbols,
 	NOTATION_PATTERN,
 	ROLL_FORMAT,
 	STRIKETHROUGH,
@@ -46,6 +47,8 @@ export interface DiscordPresenterOptions {
 	verdict?: (roll: AnyRoll, success?: boolean) => string | undefined;
 	/** Replaces the text after ` = ` (e.g. chained oppositions built by the bot). */
 	total?: (roll: AnyRoll) => string;
+	/** Overrides the Discord die flags (`DISCORD_FLAG_DEFAULTS`); an empty string hides one. */
+	flagSymbols?: FlagSymbols;
 }
 
 /** Kept natural faces, used for natural criticals: dice and group members dropped by `kh`/`dl`
@@ -177,7 +180,7 @@ export class DiscordPresenter extends DicelettePresenter {
 	readonly #counted?: Compare;
 
 	constructor(options: DiscordPresenterOptions = {}) {
-		super(options.labels, DISCORD_FLAG_SYMBOLS);
+		super(options.labels, { ...DISCORD_FLAG_SYMBOLS, ...options.flagSymbols });
 		this.#comparisons = options.comparisons;
 		this.#compare = options.compare ?? options.comparisons?.[0]?.compare;
 		this.#joiner = options.joiner;
@@ -240,7 +243,7 @@ export class DiscordPresenter extends DicelettePresenter {
 		let die = super.die(result, pool);
 		const counted = this.#counted;
 		if (counted && matchComparison(counted.sign, result.value, counted.value))
-			die = die.replace(/^(-?\d+)/, `$1${DISCORD_FLAG_SYMBOLS["target-success"]}`);
+			die = die.replace(/^-?\d+/, (face) => face + this.flagSymbols["target-success"]);
 		return result.flags.includes("drop") ? die.replace(/^-?[\d.]+/, strike) : die;
 	}
 
