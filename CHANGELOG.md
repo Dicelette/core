@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.0.2](https://github.com/Dicelette/core/compare/v2.0.1...v2.0.2) (2026-12-13)
+
+### Bug Fixes
+
+* **discord:** show dropped dice with the library d flag ([#13](https://github.com/Dicelette/core/issues/13)) ([1c7ea2a](https://github.com/Dicelette/core/commit/1c7ea2ab160fbc35a5fade9526b011f12e70c015))
+
 ## [2.0.1](https://github.com/Dicelette/core/compare/v2.0.0...v2.0.1) (2026-12-13)
 
 ## [2.0.0](https://github.com/Dicelette/core/compare/v1.29.10...v2.0.0) (2026-12-13)
