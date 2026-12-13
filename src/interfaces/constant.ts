@@ -100,7 +100,6 @@ export const DISCORD_FLAG_SYMBOLS = {
 	"critical-failure": "▼",
 	"target-success": "✓",
 	"target-failure": "✗",
-	drop: "",
 } as const;
 /** Symbol of each die flag; an empty string hides it. */
 export type FlagSymbols = Partial<Record<results.ResultFlag, string>>;
@@ -109,8 +108,6 @@ export const DISCORD_FLAG_DEFAULTS: Readonly<Record<results.ResultFlag, string>>
 	...presenters.DEFAULT_FLAG_SYMBOLS,
 	...DISCORD_FLAG_SYMBOLS,
 };
-/** Combining long stroke, striking a dropped die through (`5̶`). */
-export const STRIKETHROUGH = "\u0336";
 
 /** Default roll line of the Discord presenter; an empty part drops the separator after it. */
 export const ROLL_FORMAT = "{{verdict}} — {{notation}} ⟶ {{details}} = {{total}}";

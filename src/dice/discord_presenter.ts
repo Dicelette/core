@@ -7,7 +7,6 @@ import {
 	type FlagSymbols,
 	NOTATION_PATTERN,
 	ROLL_FORMAT,
-	STRIKETHROUGH,
 	TEMPLATE_PLACEHOLDER,
 } from "../interfaces/constant";
 import { countExplodingSuccesses, type ExplodingSuccess } from "./exploding";
@@ -265,18 +264,13 @@ export class DiscordPresenter extends DicelettePresenter {
 		return typeof format === "function" ? format(values) : renderTemplate(format, values);
 	}
 
-	/** Strikes dropped dice through and marks the dice that pass a counted comparison, like pool successes. */
+	/** Marks the dice that pass a counted comparison, like pool successes. */
 	protected override die(result: results.DieResult, pool: results.PoolResult): string {
-		let die = super.die(result, pool);
+		const die = super.die(result, pool);
 		const counted = this.#counted;
-		if (counted && matchComparison(counted.sign, result.value, counted.value))
-			die = die.replace(/^-?\d+/, (face) => face + this.flagSymbols["target-success"]);
-		return result.flags.includes("drop") ? die.replace(/^-?[\d.]+/, strike) : die;
-	}
-
-	protected override member(member: results.GroupMemberResult): string {
-		const text = super.member(member);
-		return member.flags.includes("drop") ? strike(text) : text;
+		if (!counted || !matchComparison(counted.sign, result.value, counted.value))
+			return die;
+		return die.replace(/^-?\d+/, (face) => face + this.flagSymbols["target-success"]);
 	}
 
 	private total(total: number, value: number, compare?: Compare): string {
@@ -287,10 +281,6 @@ export class DiscordPresenter extends DicelettePresenter {
 				: [];
 		return formatComparisons(total, comparisons, this.#joiner, value);
 	}
-}
-
-function strike(text: string) {
-	return [...text].map((char) => `${char}${STRIKETHROUGH}`).join("");
 }
 
 function code(text: string) {
