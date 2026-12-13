@@ -1,6 +1,6 @@
 import "uniformize";
-import { NumberGenerator } from "@dice-roller/rpg-dice-roller";
 import { type Engine, Random } from "random-js";
+import { DEFAULT_ENGINE } from "./engine";
 import { DiceTypeError } from "./errors";
 import type { CustomCritical, StatisticalTemplate } from "./interfaces";
 import { SIGN_REGEX_SPACE } from "./interfaces/constant";
@@ -20,7 +20,9 @@ export function splitDiceComment(dice: string): {
 /** Standardizes the dice string, leaving bracketed text untouched. */
 export function standardizeDice(dice: string): string {
 	return dice.replace(/(\[[^\]]+])|([^[]+)/g, (_match, insideBrackets, outsideText) =>
-		insideBrackets ? insideBrackets : outsideText.standardize().replaceAll("df", "dF")
+		insideBrackets
+			? insideBrackets
+			: outsideText.replaceAll("^", "**").standardize().replaceAll("df", "dF")
 	);
 }
 
@@ -38,7 +40,7 @@ export function isNumber(value: unknown): boolean {
 /** Replaces `{exp}` (or `{exp || default}`) in the dice string with a random value or its default. */
 export function replaceExpByRandom(
 	dice: string,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto
+	engine: Engine | null = DEFAULT_ENGINE
 ): string {
 	const diceRegex = /\{exp( ?\|\| ?(?<default>\d+))?}/gi;
 	return dice.replace(diceRegex, (_match, _p1, _p2, _offset, _string, groups) => {
@@ -51,7 +53,7 @@ export function replaceExpByRandom(
 export function randomInt(
 	min: number,
 	max: number,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto,
+	engine: Engine | null = DEFAULT_ENGINE,
 	rng?: Random
 ): number {
 	if (!rng) rng = new Random(engine || undefined);
@@ -63,7 +65,7 @@ export function createCriticalCustom(
 	dice: string,
 	customCritical: CustomCritical,
 	template: StatisticalTemplate,
-	engine: Engine | null = NumberGenerator.engines.nodeCrypto
+	engine: Engine | null = DEFAULT_ENGINE
 ) {
 	const compareRegex = dice.match(SIGN_REGEX_SPACE);
 	let customDice = dice;
@@ -74,4 +76,18 @@ export function createCriticalCustom(
 	if (compareRegex) customDice = customDice.replace(SIGN_REGEX_SPACE, comparaison);
 	else customDice += comparaison;
 	return diceTypeRandomParse(customDice, template, engine);
+}
+
+/** A comma separating group members (`1d6, 1d8`), outside function arguments, nested groups and `[comments]`. */
+export function hasTopLevelComma(content: string): boolean {
+	let depth = 0;
+	let comment = false;
+	for (const char of content) {
+		if (comment) comment = char !== "]";
+		else if (char === "[") comment = true;
+		else if ("({".includes(char)) depth++;
+		else if (")}".includes(char)) depth--;
+		else if (char === "," && depth === 0) return true;
+	}
+	return false;
 }

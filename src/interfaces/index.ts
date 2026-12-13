@@ -1,3 +1,5 @@
+import type { Roll } from "@dice-roller/rpg-dice-roller";
+import type { ExplodingSuccess } from "../dice/exploding";
 export interface Resultat {
 	/** Original dice throw. */
 	dice: string;
@@ -13,6 +15,29 @@ export interface Resultat {
 	total?: number;
 	pityLogs?: number;
 	trivial?: boolean;
+	/** Structured rolls (standard and bulk), to render with a presenter instead of parsing `result`. */
+	rolls?: readonly Roll<unknown, "sync" | "async">[];
+	/** Stat names of the variables used by `rolls`, for presenters. */
+	labels?: Record<string, string>;
+	/** Segments of a shared roll (`;`), aligned with `result`. */
+	segments?: SharedSegment[];
+	/** Comparison shown as a 0/1 success count instead of a verdict (disabled comparisons). */
+	countedCompare?: ComparedValue;
+	/** Success counting of the (main) exploding roll (`4d6!>>4`). */
+	explodingSuccess?: ExplodingSuccess;
+}
+
+export interface SharedSegment {
+	/** `※` main roll, `◈` formula, `✓`/`✕` compared segment. */
+	symbol: "※" | "◈" | "✓" | "✕";
+	/** Formatted comment (`__comment__ — `), empty when none. */
+	comment: string;
+	/** Missing for compared segments. */
+	total?: number;
+	/** Missing when the segment can only be rendered from `result`. */
+	roll?: Roll<unknown, "sync" | "async">;
+	/** Comparison of a `✓`/`✕` segment, or of the main roll itself. */
+	compare?: ComparedValue;
 }
 
 export interface Compare {

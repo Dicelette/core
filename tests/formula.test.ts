@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as core from "../src";
 import { replaceFormulaInDice } from "../src";
 
 it("simple roll", () => {
@@ -88,3 +89,24 @@ describe("dice notation inside {{}} blocks", () => {
 	});
 });
 
+describe("evaluateFormulaWithCriticals", () => {
+	it("keeps the criticals of the taken branch only", () => {
+		expect(core.evaluateFormulaWithCriticals("(90)>=85?69{cs:<=5+((90)-85)}:(90)")).toBe(
+			"69{cs:<=10}"
+		);
+		expect(core.evaluateFormulaWithCriticals("(50)>=85?69{cs:<=5+((50)-85)}:(50)")).toBe(
+			"50"
+		);
+		expect(
+			core.evaluateFormulaWithCriticals("(100)<=85?(100):85{cs:<=5+((100)-85)}")
+		).toBe("85{cs:<=20}");
+	});
+
+	it("keeps every critical outside a ternary", () => {
+		expect(core.evaluateFormulaWithCriticals("10+5{cs:>=2*3}")).toBe("15{cs:>=6}");
+	});
+
+	it("waits for unresolved stats", () => {
+		expect(core.evaluateFormulaWithCriticals("$dex>=85?69{cs:<=5}:$dex")).toBeUndefined();
+	});
+});

@@ -1,12 +1,13 @@
-import { NumberGenerator } from "@dice-roller/rpg-dice-roller";
-import type { Engine } from "random-js";
+import { browserCrypto, type Engine, nativeMath, nodeCrypto } from "random-js";
+
+/** Web Crypto engine: available in browsers and Node ≥ 22, so core runs unchanged in both. */
+export const DEFAULT_ENGINE: Engine = browserCrypto;
 
 /** Returns the identifier of a random engine, or "unknown" if unrecognized. */
 export function getEngineId(engine: unknown): string {
-	if (engine === NumberGenerator.engines.nodeCrypto) return "nodeCrypto";
-	if (engine === NumberGenerator.engines.nativeMath) return "nativeMath";
-	if (engine === NumberGenerator.engines.browserCrypto) return "browserCrypto";
-	// Fallback: read a name or constructor off the object
+	if (engine === nodeCrypto) return "nodeCrypto";
+	if (engine === nativeMath) return "nativeMath";
+	if (engine === browserCrypto) return "browserCrypto";
 	try {
 		// biome-ignore lint/suspicious/noExplicitAny: needed for dynamic access
 		const e = engine as any;
@@ -23,13 +24,11 @@ export function getEngineId(engine: unknown): string {
 /** Returns the random engine matching the given name. */
 export function getEngine(engine: "nativeMath" | "browserCrypto" | "nodeCrypto"): Engine {
 	switch (engine) {
-		case "nativeMath":
-			return NumberGenerator.engines.nativeMath;
 		case "browserCrypto":
-			return NumberGenerator.engines.browserCrypto;
+			return browserCrypto;
 		case "nodeCrypto":
-			return NumberGenerator.engines.nodeCrypto;
+			return nodeCrypto;
 		default:
-			return NumberGenerator.engines.nativeMath;
+			return nativeMath;
 	}
 }

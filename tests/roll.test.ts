@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DiceRoller, NumberGenerator } from "@dice-roller/rpg-dice-roller";
-import { isArray } from "mathjs";
 import * as core from "../src";
+import { createRoller } from "../src/dice";
 
 function roll(dice: string) {
-	const roller = new DiceRoller();
-	NumberGenerator.generator.engine = NumberGenerator.engines.nodeCrypto;
-	const res = roller.roll(dice);
-	return isArray(res) ? res[0] : res;
+	return createRoller().roll(dice);
 }
 
 describe("passing", () => {
@@ -158,5 +154,121 @@ describe("Shared rolls with spaces after separator", () => {
 	});
 	it("ignores a trailing separator", () => {
 		expect(core.roll("1d6;")?.result).toMatch(/^※ 1d6: \[\d] = \d$/);
+	});
+});
+
+describe("v6 notations", () => {
+	it.each([
+		"(d4)d6",
+		"d(2d4)",
+		"4d6kh(d4)",
+		"(max(4,2))d10",
+		"d{1,1,2,5}",
+		"d{-3...3}",
+		"d6!3",
+		"d6ro:3",
+		"2d6!m",
+		"floor(4d6/3)",
+		"min(4d6, 20)",
+	])("rolls %s", (dice) => {
+		expect(core.roll(dice)?.total).toBeTypeOf("number");
+	});
+
+	it("leaves comparisons in parentheses and ternaries to the library", () => {
+		const compared = core.roll("(d20+5>=15)");
+		expect(compared?.compare).toBeUndefined();
+		expect([0, 1]).toContain(compared?.total);
+		const ternary = core.roll("((d20)>=15)?(2d6):(0)");
+		expect(ternary?.compare).toBeUndefined();
+		expect(ternary?.result).toMatch(
+			/^\(\(d20\)>=15\)\?\(2d6\):\(0\): (\[\d+\]>=15 \? \[\d+, \d+\]|\[\d+\]>=15 \?: 0) = \d+$/
+		);
+		expect(core.roll("4d10>=8>=10:2f=1:2")?.compare).toBeUndefined();
+	});
+
+	it("keeps ^ as an exponent", () => {
+		expect(core.roll("3d20^4")?.result).toMatch(
+			/^3d20\*\*4: \[\d+, \d+, \d+\]\^4 = \d+$/
+		);
+	});
+
+	it("rounds totals to 2 decimals", () => {
+		const total = core.roll("sqrt(4d6)")!.total!;
+		expect(Math.round(total * 100) / 100).toBe(total);
+	});
+});
+
+describe("sort order", () => {
+	const rolled = (dice: string, sort: core.SortOrder) =>
+		core.roll(dice, undefined, false, sort, undefined, {
+			data: { force: 3, sagesse: 2 },
+			labels: {},
+		});
+
+	it("sorts every pool through the parsed tree, not after a variable", () => {
+		const asc = rolled("1d20+$force", core.SortOrder.Ascending);
+		expect(asc?.result).toMatch(/^1d20\+3: \[\d+\]\+3 = \d+$/);
+		const values = (output?: string) =>
+			[...(output?.matchAll(/\[([^\]]+)\]/g) ?? [])].map((m) =>
+				m[1].split(", ").map(Number)
+			);
+		const ascPools = values(rolled("6d6+$sagesse+6d6", core.SortOrder.Ascending)?.result);
+		expect(ascPools.map((pool) => pool.length)).toEqual([6, 6]);
+		for (const pool of ascPools) expect(pool).toEqual([...pool].sort((a, b) => a - b));
+		const descPools = values(rolled("6d6+6d6", core.SortOrder.Descending)?.result);
+		expect(descPools.map((pool) => pool.length)).toEqual([6, 6]);
+		for (const pool of descPools) expect(pool).toEqual([...pool].sort((a, b) => b - a));
+	});
+
+	it("keeps a pool's own sort", () => {
+		const [pool] = [
+			...(rolled("6d6sd", core.SortOrder.Ascending)?.result ?? "").matchAll(
+				/\[([^\]]+)\]/g
+			),
+		].map((m) => m[1].split(", ").map(Number));
+		expect(pool).toEqual([...pool].sort((a, b) => b - a));
+	});
+});
+
+describe("read from the roll tree", () => {
+	it("gives the constant modifier", () => {
+		expect(core.roll("1d20+5")?.modifier).toEqual({ sign: "+", value: 5 });
+		expect(core.roll("1d20+2-5")?.modifier).toEqual({ sign: "-", value: 3 });
+		expect(core.roll("2d6*2")?.modifier).toEqual({ sign: "*", value: 2 });
+		expect(core.roll("2d6+3>=15")?.modifier).toEqual({ sign: "+", value: 3 });
+		expect(core.roll("1d20")?.modifier).toBeUndefined();
+	});
+
+	it("sorts bulk results by total", () => {
+		const totals = (result?: string) =>
+			[...(result ?? "").matchAll(/= (\d+)/g)].map((m) => Number(m[1]));
+		const asc = totals(
+			core.roll("6#1d20", undefined, false, core.SortOrder.Ascending)?.result
+		);
+		expect(asc).toHaveLength(6);
+		expect(asc).toEqual([...asc].sort((a, b) => b - a));
+		const desc = totals(
+			core.roll("6#1d20>=10", undefined, false, core.SortOrder.Descending)?.result
+		);
+		expect(desc).toHaveLength(6);
+		expect(desc).toEqual([...desc].sort((a, b) => a - b));
+	});
+
+	it("counts exploding successes on the tree", () => {
+		const result = core.roll("3#4d10!>>8");
+		const perRoll = [...(result?.result ?? "").matchAll(/= (\d+)/g)].map((m) =>
+			Number(m[1])
+		);
+		expect(result?.total).toBe(perRoll.reduce((a, b) => a + b, 0));
+	});
+});
+
+describe("matching sets (#N)", () => {
+	it("keeps a set size after a compare point, outside a bulk count", () => {
+		for (const dice of ["6d10cs=10#2", "6d10cf=1#2", "6d10>=6=10:2#2", "6d10cs#2 # note"])
+			expect(core.roll(dice)?.dice).toBe(dice);
+		const bulk = core.roll("3#6d10cs=10#2");
+		expect(bulk?.dice).toBe("6d10cs=10#2");
+		expect(bulk?.rolls).toHaveLength(3);
 	});
 });
