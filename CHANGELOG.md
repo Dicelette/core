@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.0.0](https://github.com/Dicelette/core/compare/v1.29.10...v3.0.0) (2026-12-13)
+
+### ⚠ BREAKING CHANGES
+
+* migrate to @dice-roller/rpg-dice-roller v6 ([#9](https://github.com/Dicelette/core/issues/9))
+
+### Features
+
+* migrate to @dice-roller/rpg-dice-roller v6 ([#9](https://github.com/Dicelette/core/issues/9)) ([bd03a60](https://github.com/Dicelette/core/commit/bd03a60ef9d3b635d39e845110eb41d983c90302))
+
 ## [2.0.0](https://github.com/Dicelette/core/compare/v1.29.10...v2.0.0) (2026-12-13)
 
 ### ⚠ BREAKING CHANGES
