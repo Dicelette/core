@@ -1,9 +1,10 @@
-import { Roll } from "@dice-roller/rpg-dice-roller";
+import { Parser, Roll } from "@dice-roller/rpg-dice-roller";
 import { describe, expect, it } from "vitest";
 import * as core from "../src";
 import { comparedSign } from "../src/dice/discord_presenter";
 import { countExplodingSuccesses } from "../src/dice/exploding";
 import { handlePitySystem } from "../src/dice/pity";
+import { hasIntegerOutcomes } from "../src/dice/roller";
 
 describe("regressions", () => {
 	it("evaluates exponent thresholds in bulk rolls", () => {
@@ -339,5 +340,18 @@ describe("fourth review", () => {
 	it("inlines variable thresholds after doubled exploding-success signs", () => {
 		const variables = core.createStatVariables({ Force: 3 });
 		expect(core.bindStatVariables("2d6!>>$force", variables)).toBe("2d6!>>3");
+	});
+});
+
+describe("fifth review", () => {
+	it("adds fractional formula segments to the shared total", () => {
+		expect(core.roll("1d1-1;&+1/2")?.total).toBe(0.5);
+	});
+
+	it("doesn't take fractional min/max modifiers for integer outcomes", () => {
+		const parse = (notation: string) => new Parser().parse(notation);
+		expect(hasIntegerOutcomes(parse("1d3min1.5+1d3min1.5"))).toBe(false);
+		expect(hasIntegerOutcomes(parse("1d3min2+1d3max2"))).toBe(true);
+		expect(core.roll("1d3min1.5+1d3min1.5;(&-3)*(&-4)>=0")?.trivial).toBeUndefined();
 	});
 });

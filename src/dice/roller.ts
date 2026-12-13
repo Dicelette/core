@@ -155,6 +155,14 @@ export function isComparisonNotation(notation: string): boolean {
 const INTEGER_FUNCTIONS = new Set(["floor", "ceil", "round", "trunc", "sign"]);
 const INTEGER_PRESERVING_FUNCTIONS = new Set(["abs", "max", "min"]);
 
+/** `min1.5`, `max2.5` and `map` can turn integer faces into fractions. */
+function keepsIntegers(modifier: ast.ModifierNode): boolean {
+	if (modifier.name === "min" || modifier.name === "max")
+		return Number.isInteger(modifier.value);
+	if (modifier.name === "map") return hasIntegerOutcomes(modifier.expression);
+	return true;
+}
+
 /** Whether every outcome of an expression is an integer (no division, fractional number or die face). */
 export function hasIntegerOutcomes(node: ast.ExpressionNode | null): boolean {
 	if (!node) return true;
@@ -162,9 +170,15 @@ export function hasIntegerOutcomes(node: ast.ExpressionNode | null): boolean {
 		case "number":
 			return Number.isInteger(node.value);
 		case "pool":
-			return node.die.args.every(hasIntegerOutcomes) && hasIntegerOutcomes(node.qty);
+			return (
+				node.die.args.every(hasIntegerOutcomes) &&
+				hasIntegerOutcomes(node.qty) &&
+				node.modifiers.every(keepsIntegers)
+			);
 		case "group":
-			return node.expressions.every(hasIntegerOutcomes);
+			return (
+				node.expressions.every(hasIntegerOutcomes) && node.modifiers.every(keepsIntegers)
+			);
 		case "binary":
 			return (
 				node.op !== "/" &&

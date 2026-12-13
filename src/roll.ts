@@ -447,7 +447,7 @@ function sharedRolls(
 			try {
 				const evaluated = evaluate(toRoll);
 				results.push(`◈ ${comment}${diceAll}: ${formule} = ${evaluated}`);
-				total += Number.parseInt(evaluated, 10);
+				total += Number(evaluated);
 				segments.push({
 					symbol: "◈",
 					comment,
