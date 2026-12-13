@@ -2,6 +2,7 @@ import "uniformize";
 import { DiceTypeError } from "./errors";
 import {
 	COMPARE_POINT_VARIABLE,
+	EXPONENT_AFTER,
 	FORMULA_BLOCK,
 	MIN_THRESHOLD_MATCH,
 	REMOVER_PATTERN,
@@ -74,25 +75,32 @@ export function resolveStatVariables(
 	return { dice: resolved, found: [...found] };
 }
 
-/** Replaces resolved `$key` variables by their original stat name, for display. */
+/** A negative number replacing a variable is grouped where it would change the parsing: `-2**2`, `1d20--2`. */
+function groupNegative(value: string, text: string, offset: number, length: number) {
+	const negative = Number(value) < 0;
+	const grouped =
+		negative &&
+		(EXPONENT_AFTER.test(text.slice(offset + length)) || text[offset - 1] === "-");
+	return grouped ? `(${value})` : value;
+}
+
+/** Replaces resolved `$key` variables by their original stat name (or value), for display. */
 export function labelStatVariables(text: string, labels: Record<string, string>): string {
-	return text.replace(VARIABLE_PATTERN, (match, key: string) =>
-		Object.hasOwn(labels, key) ? labels[key] : match
+	return text.replace(VARIABLE_PATTERN, (match, key: string, offset: number) =>
+		Object.hasOwn(labels, key)
+			? groupNegative(labels[key], text, offset, match.length)
+			: match
 	);
 }
 
 /** Replaces resolved `$key` variables by their value, for places the library can't read them. */
 export function inlineStatVariables(text: string, variables?: StatVariables): string {
 	if (!variables) return text;
-	return text.replace(VARIABLE_PATTERN, (match, key: string, offset: number) => {
-		if (!Object.hasOwn(variables.data, key)) return match;
-		const value = variables.data[key];
-		// A bare negative would change the parsing: `-2**2`, `1d20--2`.
-		const after = text.slice(offset + match.length);
-		const needsParens =
-			value < 0 && (/^\s*(?:\*\*|\^)/.test(after) || text[offset - 1] === "-");
-		return needsParens ? `(${value})` : value.toString();
-	});
+	return text.replace(VARIABLE_PATTERN, (match, key: string, offset: number) =>
+		Object.hasOwn(variables.data, key)
+			? groupNegative(variables.data[key].toString(), text, offset, match.length)
+			: match
+	);
 }
 
 /** Inlines variables after comparison signs (`>=$x`, `4d6>$x*2`): the library only accepts numbers there. */

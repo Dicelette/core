@@ -7,11 +7,11 @@ const OPTIONAL_COMMENT_REGEX = /\s+(#|\/\/)(?<comment>.*)/;
 
 /** Reorders items by their roll totals, as the sort order shows them (ascending lists the highest first). */
 export function sortByTotals<T>(
-	items: T[],
+	items: readonly T[],
 	totals: (number | undefined)[],
 	sortOrder?: SortOrder
 ): T[] {
-	if (!sortOrder || sortOrder === SortOrder.None) return items;
+	if (!sortOrder || sortOrder === SortOrder.None) return [...items];
 	const indices = items.map((_, i) => i);
 	const sign = sortOrder === SortOrder.Ascending ? -1 : 1;
 	indices.sort((a, b) => sign * ((totals[a] ?? 0) - (totals[b] ?? 0)));

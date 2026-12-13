@@ -143,6 +143,57 @@ export function createRoller(
 
 const parser = new Parser();
 
+/** Whether the library reads the notation as a comparison, without rolling it. */
+export function isComparisonNotation(notation: string): boolean {
+	try {
+		return parser.parse(notation).type === "comparison";
+	} catch {
+		return false;
+	}
+}
+
+const INTEGER_FUNCTIONS = new Set(["floor", "ceil", "round", "trunc", "sign"]);
+const INTEGER_PRESERVING_FUNCTIONS = new Set(["abs", "max", "min"]);
+
+/** Whether every outcome of an expression is an integer (no division, fractional number or die face). */
+export function hasIntegerOutcomes(node: ast.ExpressionNode | null): boolean {
+	if (!node) return true;
+	switch (node.type) {
+		case "number":
+			return Number.isInteger(node.value);
+		case "pool":
+			return node.die.args.every(hasIntegerOutcomes) && hasIntegerOutcomes(node.qty);
+		case "group":
+			return node.expressions.every(hasIntegerOutcomes);
+		case "binary":
+			return (
+				node.op !== "/" &&
+				node.op !== "^" &&
+				hasIntegerOutcomes(node.left) &&
+				hasIntegerOutcomes(node.right)
+			);
+		case "comparison":
+			return true;
+		case "unary":
+			return hasIntegerOutcomes(node.operand);
+		case "paren":
+			return hasIntegerOutcomes(node.expression);
+		case "function":
+			return (
+				INTEGER_FUNCTIONS.has(node.name) ||
+				(INTEGER_PRESERVING_FUNCTIONS.has(node.name) &&
+					node.args.every(hasIntegerOutcomes))
+			);
+		case "conditional":
+			return (
+				hasIntegerOutcomes(node.trueBranch ?? node.condition) &&
+				hasIntegerOutcomes(node.falseBranch)
+			);
+		default:
+			return false;
+	}
+}
+
 /** Rolls with the sort added to every pool that has none, through the parsed tree instead of the notation. */
 export function rollSorted(roller: Roller, notation: string, sort?: SortOrder): Roll {
 	if (!sort || sort === SortOrder.None) return roller.roll(notation) as Roll;
@@ -168,7 +219,11 @@ function addSort<T>(value: T, sortNode: ast.SortNode): T {
 export function rollModifier(roll: AnyRoll): Modifier | undefined {
 	const terms: [Sign, number][] = [];
 	let node = mainResult(roll.result);
-	while (node.type === "binary") {
+	while (node.type === "binary" || node.type === "paren") {
+		if (node.type === "paren") {
+			node = node.inner;
+			continue;
+		}
 		if (node.right.type === "number" || node.right.type === "reference")
 			terms.unshift([node.node.op as Sign, node.right.value]);
 		node = node.left;
@@ -229,36 +284,53 @@ export function roundTotal(value: number): number {
 	return Math.round(value * 100) / 100;
 }
 
-/** Every dice pool of a result, in notation order. */
-export function collectPools(
+type PoolScope = "contributing" | "kept" | "all";
+
+function walkPools(
 	result: results.ExpressionResult,
-	keptOnly?: boolean
+	scope: PoolScope
 ): results.PoolResult[] {
-	const collect = (child: results.ExpressionResult) => collectPools(child, keptOnly);
+	const walk = (child: results.ExpressionResult) => walkPools(child, scope);
 	switch (result.type) {
 		case "pool":
-			return [result];
+			if (scope !== "all") return [result];
+			return [
+				...walk(result.qty),
+				...result.dieArgs.flatMap(walk),
+				result,
+				...(result.modifierArguments ?? []).flatMap((arg) => walk(arg.result)),
+			];
 		case "group":
 			return result.members
-				.filter((member) => !keptOnly || member.useInTotal)
-				.flatMap((member) => collect(member.result));
+				.filter((member) => scope !== "kept" || member.useInTotal)
+				.flatMap((member) => walk(member.result));
 		case "binary":
 		case "comparison":
-			return [...collect(result.left), ...collect(result.right)];
+			return [...walk(result.left), ...walk(result.right)];
 		case "unary":
-			return collect(result.operand);
+			return walk(result.operand);
 		case "paren":
-			return collect(result.inner);
+			return walk(result.inner);
 		case "function":
-			return result.args.flatMap(collect);
+			return result.args.flatMap(walk);
 		case "conditional":
-			return collect(result.selectedResult);
+			return scope === "all"
+				? [...walk(result.condition), ...walk(result.selectedResult)]
+				: walk(result.selectedResult);
 		default:
 			return [];
 	}
 }
 
-/** Values of every die rolled, in notation order. */
+/** Dice pools contributing to a result, in notation order; `keptOnly` skips dropped group members. */
+export function collectPools(
+	result: results.ExpressionResult,
+	keptOnly?: boolean
+): results.PoolResult[] {
+	return walkPools(result, keptOnly ? "kept" : "contributing");
+}
+
+/** Values of every die rolled, conditions and dynamic quantities included, in notation order. */
 export function collectDieValues(result: results.ExpressionResult): number[] {
-	return collectPools(result).flatMap((pool) => pool.rolls.map((die) => die.value));
+	return walkPools(result, "all").flatMap((pool) => pool.rolls.map((die) => die.value));
 }

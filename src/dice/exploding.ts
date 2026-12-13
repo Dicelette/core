@@ -1,6 +1,7 @@
 import type { Roll } from "@dice-roller/rpg-dice-roller";
 import { evaluate } from "mathjs";
 import type { Compare } from "../interfaces";
+import { TRAILING_TOTAL } from "../interfaces/constant";
 import { collectPools, mainResult } from "./roller";
 import { matchComparison } from "./signs";
 
@@ -70,4 +71,15 @@ export function countExplodingSuccesses(
 		.filter((pool) => pool.node?.modifiers?.some((mod) => mod.name === "explode"))
 		.flatMap((pool) => pool.rolls.map((die) => die.value))
 		.filter((current) => matchComparison(sign, current, value)).length;
+}
+
+/** Text line of an exploding-success roll: original notation and success count as total. */
+export function presentExplodingSuccess(
+	text: string,
+	exploding: ExplodingSuccess,
+	successes: number
+): string {
+	return text
+		.replace(TRAILING_TOTAL, `= ${successes}`)
+		.replace(exploding.normalizedSegment, exploding.originalSegment);
 }

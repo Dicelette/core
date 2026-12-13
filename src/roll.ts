@@ -16,13 +16,16 @@ import {
 	getSortOrder,
 	handleBulkRolls,
 	handlePitySystem,
+	hasIntegerOutcomes,
 	inverseSign,
+	isComparisonNotation,
 	isDiceletteComparison,
 	isTrivialComparison,
 	matchComparison,
 	normalizeExplodingSuccess,
 	notationLabels,
 	prepareDice,
+	presentExplodingSuccess,
 	replaceText,
 	resolvedNotation,
 	rolledTotal,
@@ -153,7 +156,8 @@ function rollDice(
 	}
 
 	const bounds = compare ? rollSummary(diceRoll) : undefined;
-	if (compare && bounds)
+	// A rolled threshold changes from one roll to another: one draw can't make it trivial.
+	if (compare && bounds && !compare.originalDice)
 		compare.trivial = isTrivialComparison(bounds.max, bounds.min, compare) || undefined;
 
 	let rerollCount = 0;
@@ -183,12 +187,11 @@ function rollDice(
 			prepared.explodingSuccess.sign,
 			prepared.explodingSuccess.value
 		);
-		resultOutput = resultOutput
-			.replace(/=\s*-?\d+(?:\.\d+)?$/, `= ${successes}`)
-			.replace(
-				prepared.explodingSuccess.normalizedSegment,
-				prepared.explodingSuccess.originalSegment
-			);
+		resultOutput = presentExplodingSuccess(
+			resultOutput,
+			prepared.explodingSuccess,
+			successes
+		);
 
 		if (!resultOutput.length) throw new DiceTypeError(dice, "empty_dice");
 
@@ -231,17 +234,14 @@ function rollComparison(
 ): { roll: Roll; compare: ComparedValue } | undefined {
 	const { sign, expression } = comparison;
 	if (!expression) return undefined;
+	const notation = `${dice} ${sign === "==" ? "=" : sign} ${expression}`;
+	if (!isComparisonNotation(notation)) return undefined;
 	let comparisonRoll: Roll;
 	try {
-		comparisonRoll = rollSorted(
-			createRoller(engine, variables),
-			`${dice} ${sign === "==" ? "=" : sign} ${expression}`,
-			sort
-		);
-	} catch {
-		return undefined;
+		comparisonRoll = rollSorted(createRoller(engine, variables), notation, sort);
+	} catch (error) {
+		throw new DiceTypeError(notation, "roll", error);
 	}
-	if (comparisonRoll.result.type !== "comparison") return undefined;
 	return {
 		roll: comparisonRoll,
 		compare: treeCompare(comparisonRoll, comparison, variables),
@@ -324,19 +324,29 @@ function sharedRolls(
 	}
 	if (diceResult?.total === undefined) return undefined;
 	const summary = diceResult.rolls?.[0] && rollSummary(diceResult.rolls[0]);
+	const mainRollTree = diceResult.rolls?.[0];
 	const rollBounds =
 		summary?.min != null && summary.max != null
-			? { min: summary.min, max: summary.max }
+			? {
+					min: summary.min,
+					max: summary.max,
+					integer: !!mainRollTree && hasIntegerOutcomes(mainRollTree.expression),
+				}
 			: undefined;
 
 	// Double-sign exploding: the segment total is its number of successes
-	const mainRollTree = diceResult.rolls?.[0];
-	if (explodingSuccessMain && mainRollTree)
+	if (explodingSuccessMain && mainRollTree) {
 		diceResult.total = countExplodingSuccesses(
 			mainRollTree,
 			explodingSuccessMain.sign,
 			explodingSuccessMain.value
 		);
+		diceResult.result = presentExplodingSuccess(
+			diceResult.result,
+			explodingSuccessMain,
+			diceResult.total
+		);
+	}
 	let aggregatedCompare = diceResult.compare;
 	let hasTrivialComparison = diceResult.compare?.trivial === true;
 	results.push(`※ ${comments}${diceResult.result}`);
@@ -529,7 +539,7 @@ function rollSharedComparison(
 	label: string,
 	engine: Engine | null,
 	pity?: boolean,
-	mainBounds?: { min: number; max: number }
+	mainBounds?: SharedBounds
 ) {
 	const { compare } = getCompare(toRoll, compareRegex, engine, pity);
 	let sharedRoll = rollSharedFormula(
@@ -562,25 +572,28 @@ function rollSharedComparison(
 /** Most main roll values checked for a shared comparison's triviality. */
 const MAX_TRIVIAL_SAMPLES = 100;
 
+type SharedBounds = { min: number; max: number; integer: boolean };
+
 /** Whether a shared comparison can't vary: the formula's bounds over every integer main value
- * (default engine, so seeded rolls are untouched). False when the range is unknown, fractional or too wide. */
+ * (default engine, so seeded rolls are untouched). False when the main roll can give a fraction,
+ * or its range is unknown, unsafe or too wide. */
 function sharedTrivial(
 	formula: string,
 	compare: Compare,
-	mainBounds?: { min: number; max: number }
+	mainBounds?: SharedBounds
 ): boolean {
-	if (!mainBounds) return false;
+	if (!mainBounds?.integer) return false;
 	const { min, max } = mainBounds;
 	if (
-		!Number.isInteger(min) ||
-		!Number.isInteger(max) ||
+		!Number.isSafeInteger(min) ||
+		!Number.isSafeInteger(max) ||
 		max - min >= MAX_TRIVIAL_SAMPLES
 	)
 		return false;
 	let low = Number.POSITIVE_INFINITY;
 	let high = Number.NEGATIVE_INFINITY;
-	for (let value = min; value <= max; value++) {
-		const rolled = rollSharedFormula(formula, value, "", null);
+	for (let offset = 0; offset <= max - min; offset++) {
+		const rolled = rollSharedFormula(formula, min + offset, "", null);
 		if (rolled?.minTotal == null || rolled.maxTotal == null) return false;
 		low = Math.min(low, rolled.minTotal);
 		high = Math.max(high, rolled.maxTotal);

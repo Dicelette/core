@@ -3,6 +3,7 @@ import { FormulaError } from "../errors";
 import {
 	DETECT_CRITICAL_ALL,
 	DICE_NOTATION,
+	EXPONENT_MANTISSA,
 	FORMULA_BLOCK,
 	REMOVER_PATTERN,
 	TEMPLATE_DOLLAR,
@@ -163,7 +164,7 @@ export function replaceFormulaInDice(dice: string) {
 		const [block, formulae] = match;
 		let result: string | undefined;
 		try {
-			result = new RegExp(REMOVER_PATTERN.CRITICAL_BLOCK.source).test(formulae)
+			result = criticalBlock().test(formulae)
 				? evaluateFormulaWithCriticals(formulae)
 				: evaluate(rollDiceInFormula(formulae)).toString();
 		} catch (error) {
@@ -202,13 +203,14 @@ export function evaluateFormulaWithCriticals(formula: string): string | undefine
 
 const CRITICAL_MARKER = "__critical";
 
+const criticalBlock = (flags = "i") =>
+	new RegExp(REMOVER_PATTERN.CRITICAL_BLOCK.source, flags);
+
 /** `5{cs:>=5}*2` → `__critical(0, 5)*2`: the marker takes the operand before each block, keeping precedence. */
 function markCriticals(text: string, mark: (block: string) => number): string {
 	let out = "";
 	let last = 0;
-	for (const match of text.matchAll(
-		new RegExp(REMOVER_PATTERN.CRITICAL_BLOCK.source, "gi")
-	)) {
+	for (const match of text.matchAll(criticalBlock("gi"))) {
 		const before = `${out}${text.slice(last, match.index)}`.trimEnd();
 		const start = operandStart(before);
 		out = `${before.slice(0, start)}${CRITICAL_MARKER}(${mark(match[0])}, ${before.slice(start) || 0})`;
@@ -228,6 +230,9 @@ function operandStart(text: string): number {
 		i = Math.max(i, 0);
 	}
 	while (i > 0 && /[\w.]/.test(text[i - 1])) i--;
+	// A signed exponent belongs to its number: `1e-3`.
+	if ("+-".includes(text[i - 1] ?? "") && EXPONENT_MANTISSA.test(text.slice(0, i - 1)))
+		return operandStart(text.slice(0, i - 1));
 	return i;
 }
 

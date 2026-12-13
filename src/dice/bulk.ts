@@ -5,7 +5,11 @@ import { MAX_BULK_DICE, SIGN_REGEX, SIGN_REGEX_SPACE } from "../interfaces/const
 import { isNumber, splitDiceComment } from "../utils";
 import { inlineStatVariables, type StatVariables } from "../variables";
 import { isTrivialComparison } from "./compare";
-import { countExplodingSuccesses, type ExplodingSuccess } from "./exploding";
+import {
+	countExplodingSuccesses,
+	type ExplodingSuccess,
+	presentExplodingSuccess,
+} from "./exploding";
 import { getSortOrder } from "./extract";
 import { sortByTotals } from "./replace";
 import { createRoller, notationLabels, rollModifier, rollSorted } from "./roller";
@@ -95,19 +99,20 @@ export function handleBulkRolls(
 	}
 
 	const finalDice = isCurlyBulk ? `{${diceToRoll}}` : diceToRoll;
+	const rolls = sortByTotals(
+		roller.history.rolls,
+		roller.history.rolls.map((rolled) => rolled.total),
+		sort
+	);
 
 	return {
 		dice: finalDice,
-		result: sortByTotals(
-			roller.history.rolls.map((rolled) => rolled.present()),
-			roller.history.rolls.map((rolled) => rolled.total),
-			sort
-		).join("; "),
+		result: rolls.map((rolled) => rolled.present()).join("; "),
 		comment: comments,
 		compare: compare ? compare : undefined,
 		modifier: firstModifier(roller),
 		total: roller.history.total,
-		rolls: roller.history.rolls,
+		rolls,
 		labels: notationLabels(variables),
 	};
 }
@@ -173,10 +178,12 @@ function handleBulkRollsWithComparison(
 				);
 				successCount += successesForRoll;
 
-				const formattedRollOutput = rollOutput
-					.replace(explodingSuccess.normalizedSegment, explodingSuccess.originalSegment)
-					.replace(/=\s*-?\d+(?:\.\d+)?$/, `= ${successesForRoll}`);
-				results.push(formatOutput(formattedRollOutput, false));
+				results.push(
+					formatOutput(
+						presentExplodingSuccess(rollOutput, explodingSuccess, successesForRoll),
+						false
+					)
+				);
 				totals.push(successesForRoll);
 			} else {
 				const isSuccess = matchComparison(
@@ -200,17 +207,21 @@ function handleBulkRollsWithComparison(
 		? `{${diceToRoll}${curlyCompare?.sign}${curlyCompare?.value}}`
 		: diceToRoll;
 
-	const resultOutput = sortByTotals(results, totals, sort).join("; ");
+	const sorted = sortByTotals(
+		results.map((text, i) => ({ text, roll: roller.history.rolls[i] })),
+		totals,
+		sort
+	);
 
 	return {
 		dice: explodingSuccess ? diceDisplay : finalDice,
-		result: resultOutput,
+		result: sorted.map(({ text }) => text).join("; "),
 		comment: comments,
 		compare: isCurlyBulk ? undefined : compare,
 		modifier: firstModifier(roller),
 		total: successCount,
 		trivial: trivialComparisonDetected ? true : undefined,
-		rolls: roller.history.rolls,
+		rolls: sorted.map(({ roll }) => roll),
 		explodingSuccess,
 		labels: notationLabels(variables),
 	};

@@ -11,9 +11,10 @@ export const EXPLODE_COMPARE_POINT = /!$/;
 /** A target followed by pool modifiers or a matching set (`4d6>4kh2`, `6d10>=6#2`): the sign belongs to the library. */
 export const TARGET_WITH_MODIFIER =
 	/^\d+(?:\.\d+)?(?:k[hl]?|d[hl]|min|max|c[sf]|ro?|uo?|s[ad]?|!|#)/;
-/** A variable in a library compare point (`cs>$x`, `r<$x`, `!>=$x`), where only numbers are accepted. */
+/** A variable in a library compare point (`cs>$x`, `r<$x`, `!>=$x`) or an exploding-success
+ * threshold (`!>>$x`), where only numbers are accepted. */
 export const COMPARE_POINT_VARIABLE = new RegExp(
-	`(?<=(?:${POINT_MODIFIER}|!{1,2}p?)(?:[<>]=?|!?=|<>))\\$[a-zA-Z_]\\w*`,
+	`(?<=(?:${POINT_MODIFIER}|!{1,2}p?)(?:>>=?|<<=?|[<>]=?|!?==?|<>))\\$[a-zA-Z_]\\w*`,
 	"g"
 );
 const SIGNS = `(?<!${POINT_MODIFIER})(?:==|!=|(?<![!<>])>=|(?<![!<>])<=|(?<!!)(?<![<>])>|(?<!!)(?<![<>])<|(?<!!)(?<![<>])=)`;
@@ -45,6 +46,12 @@ export const DETECT_CRITICAL_ALL = /(\{\*?c[fs]:)((?:[<>=]|!=)+)(.+?)\}$/i;
 export const SHARED_VARIABLE = "_shared";
 /** Library variable reference: `$key`. */
 export const VARIABLE_PATTERN = /(?<!\$)\$([a-zA-Z_][a-zA-Z0-9_]*)/g;
+/** The mantissa before a signed exponent (`1e` of `1e-3`). */
+export const EXPONENT_MANTISSA = /(?:^|[^\w.])[\d.]+e$/i;
+/** The total at the end of a text roll line (`= 12`). */
+export const TRAILING_TOTAL = /=\s*-?\d+(?:\.\d+)?$/;
+/** An exponent after a variable: a bare negative value before it must be grouped (`-2**2`). */
+export const EXPONENT_AFTER = /^\s*(?:\*\*|\^)/;
 /** Template `$` (the rolled stat value), not a `$stat` or `$$builtin` reference. */
 export const TEMPLATE_DOLLAR = /(?<!\$)\$(?![\p{L}\p{N}_$])/gu;
 /** Plain dice notation inside a formula (`1d6`, `d20`). */

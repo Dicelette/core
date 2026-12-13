@@ -54,50 +54,74 @@ export interface DiscordPresenterOptions {
 /** Kept natural faces, used for natural criticals: dice and group members dropped by `kh`/`dl`
  * don't count, and `min`/`max` don't change the face. */
 export function naturalDice(roll: AnyRoll): number[] {
-	return collectPools(mainResult(roll.result), true).flatMap((pool) => {
-		// `initialValue` is the face before a reroll too: only trusted when nothing rerolls.
-		const rerolls = pool.node?.modifiers?.some((mod) => mod.name === "re-roll");
-		return pool.rolls
+	return collectPools(mainResult(roll.result), true).flatMap((pool) =>
+		pool.rolls
 			.filter((die) => die.useInTotal)
 			.map((die) =>
-				!rerolls && (die.flags.includes("min") || die.flags.includes("max"))
+				// `initialValue` is the face before a reroll too: only trusted for a die clamped without rerolling.
+				!die.flags.some((flag) => flag === "re-roll" || flag === "re-roll-once") &&
+				(die.flags.includes("min") || die.flags.includes("max"))
 					? die.initialValue
 					: die.value
-			);
-	});
+			)
+	);
 }
 
 /** Notation with dynamic quantities and sides resolved (`1d(10+5)` → `1d15`), or undefined if none. */
 export function resolvedNotation(roll: AnyRoll): string | undefined {
-	// Matched by structure, in order: a roll restored from JSON doesn't share its AST nodes.
-	const dynamic = new Map<string, results.PoolResult[]>();
-	for (const pool of collectPools(mainResult(roll.result))) {
-		if (pool.qty.type === "number" && pool.dieArgs.every((arg) => arg.type === "number"))
-			continue;
-		const key = JSON.stringify(pool.node);
-		dynamic.set(key, [...(dynamic.get(key) ?? []), pool]);
-	}
-	if (!dynamic.size) return undefined;
-	const resolve = (node: unknown): unknown => {
-		if (Array.isArray(node)) return node.map(resolve);
-		if (!node || typeof node !== "object") return node;
-		const pool =
-			(node as ast.ExpressionNode).type === "pool"
-				? dynamic.get(JSON.stringify(node))?.shift()
-				: undefined;
-		if (pool) {
-			const num = (value: number) => ({ type: "number", value });
-			return {
-				...pool.node,
-				qty: num(pool.qty.value),
-				die: { ...pool.node.die, args: pool.dieArgs.map((arg) => num(arg.value)) },
-			};
+	let changed = false;
+	const num = (value: number): ast.NumberNode => ({ type: "number", value });
+	// Rebuilt from the evaluated tree, so a conditional only resolves the branch that was rolled.
+	const resolve = (result: results.ExpressionResult): ast.ExpressionNode => {
+		switch (result.type) {
+			case "pool": {
+				const { node } = result;
+				if (
+					result.qty.type === "number" &&
+					result.dieArgs.every((arg) => arg.type === "number")
+				)
+					return node;
+				changed = true;
+				return {
+					...node,
+					qty: num(result.qty.value),
+					die: { ...node.die, args: result.dieArgs.map((arg) => num(arg.value)) },
+				};
+			}
+			case "group":
+				return result.members.length === result.node.expressions.length
+					? {
+							...result.node,
+							expressions: result.members.map((member) => resolve(member.result)),
+						}
+					: result.node;
+			case "binary":
+			case "comparison":
+				return {
+					...result.node,
+					left: resolve(result.left),
+					right: resolve(result.right),
+				};
+			case "unary":
+				return { ...result.node, operand: resolve(result.operand) };
+			case "paren":
+				return { ...result.node, expression: resolve(result.inner) };
+			case "function":
+				return { ...result.node, args: result.args.map(resolve) };
+			case "conditional": {
+				const node = { ...result.node, condition: resolve(result.condition) };
+				if (result.selectedBranch === "false")
+					return { ...node, falseBranch: resolve(result.selectedResult) };
+				return node.trueBranch
+					? { ...node, trueBranch: resolve(result.selectedResult) }
+					: node;
+			}
+			default:
+				return result.node;
 		}
-		return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, resolve(v)]));
 	};
-	const expression =
-		roll.expression.type === "comparison" ? roll.expression.left : roll.expression;
-	const notation = ast.nodeToNotation(resolve(expression) as ast.ExpressionNode);
+	const notation = ast.nodeToNotation(resolve(mainResult(roll.result)));
+	if (!changed) return undefined;
 	return notation
 		.replaceAll(NOTATION_PATTERN.IMPLICIT_SINGLE_DIE, "$11d$2")
 		.replaceAll(NOTATION_PATTERN.SORT_SUFFIX, "$1");
@@ -126,6 +150,7 @@ export function formatComparisons(
 	joiner = "&",
 	value = total
 ): string {
+	if (!main) return `\` [${total}] \``;
 	const shown = ({ compare, label }: ShownComparison) =>
 		`${comparedSign(compare, value)} ${formatCompared(compare)}\`${label ?? ""}`;
 	const chained = chain.map((c) => ` ${joiner} \`${shown(c)}`).join("");
@@ -141,15 +166,17 @@ export function renderTemplate(
 	const tokens = template.split(TEMPLATE_PLACEHOLDER);
 	const keyOf = (i: number) =>
 		i % 2 === 1 ? tokens[i].replace(/[{}\s]/g, "") : undefined;
+	const ownValue = (key: string) =>
+		Object.hasOwn(values, key) ? values[key] : undefined;
 	const isEmpty = (i: number) => {
 		const key = keyOf(i);
-		return key !== undefined && !values[key];
+		return key !== undefined && !ownValue(key);
 	};
 	const lastKey = tokens.length - 2;
 	return tokens
 		.map((token, i) => {
 			const key = keyOf(i);
-			if (key !== undefined) return values[key] ?? "";
+			if (key !== undefined) return ownValue(key) ?? "";
 			const between = i > 0 && i < tokens.length - 1;
 			if (!between) return token;
 			if (isEmpty(i - 1)) return "";
@@ -182,7 +209,7 @@ export class DiscordPresenter extends DicelettePresenter {
 	constructor(options: DiscordPresenterOptions = {}) {
 		super(options.labels, { ...DISCORD_FLAG_SYMBOLS, ...options.flagSymbols });
 		this.#comparisons = options.comparisons;
-		this.#compare = options.compare ?? options.comparisons?.[0]?.compare;
+		this.#compare = options.comparisons?.[0]?.compare ?? options.compare;
 		this.#joiner = options.joiner;
 		this.#explodingSuccess = options.explodingSuccess;
 		this.#verdict = options.verdict;
@@ -253,8 +280,11 @@ export class DiscordPresenter extends DicelettePresenter {
 	}
 
 	private total(total: number, value: number, compare?: Compare): string {
-		const comparisons = this.#comparisons ?? (compare ? [{ compare }] : undefined);
-		if (!comparisons?.length) return `\` [${total}] \``;
+		const comparisons = this.#comparisons?.length
+			? this.#comparisons
+			: compare
+				? [{ compare }]
+				: [];
 		return formatComparisons(total, comparisons, this.#joiner, value);
 	}
 }
