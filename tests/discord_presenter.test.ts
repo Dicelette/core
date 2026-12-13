@@ -181,10 +181,9 @@ describe("Discord flags", () => {
 	const details = (dice: string) =>
 		core.roll(dice)!.rolls![0].present(new core.DiscordPresenter());
 
-	it("strikes dropped dice through", () => {
-		const line = details("4d6kh2");
-		expect(line.match(/\d̶/g)).toHaveLength(2);
-		expect(line).not.toMatch(/\dd[,\]]/);
+	it("flags dropped dice like the library", () => {
+		expect(details("4d6kh2").match(/\dd[,\]]/g)).toHaveLength(2);
+		expect(details("{1d6, 1d6}kh1")).toMatch(/\(\[\d\]\)d/);
 	});
 
 	it("uses markdown-safe critical and target markers", () => {
@@ -204,7 +203,7 @@ describe("Discord flags", () => {
 				.rolls![0].present(new core.DiscordPresenter({ flagSymbols, countedCompare }));
 		expect(present("1d20cs>=1", { "critical-success": "$&!" })).toMatch(/\[\d+\$&!\]/);
 		expect(present("1d20cs>=1", { "critical-success": "" })).toMatch(/\[\d+\]/);
-		expect(present("2d6kh1", { drop: "x" })).toMatch(/\d̶x/);
+		expect(present("2d6kh1", { drop: "x" })).toMatch(/\dx[,\]]/);
 		expect(present("1d20", { "target-success": "+" }, { sign: ">=", value: 1 })).toMatch(
 			/\[\d+\+\]/
 		);
