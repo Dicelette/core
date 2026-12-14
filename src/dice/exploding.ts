@@ -1,7 +1,7 @@
 import type { Roll } from "@dice-roller/rpg-dice-roller";
-import { evaluate } from "mathjs";
 import type { Compare } from "../interfaces";
 import { TRAILING_TOTAL } from "../interfaces/constant";
+import { evaluate } from "../math";
 import { collectPools, mainResult } from "./roller";
 import { matchComparison } from "./signs";
 

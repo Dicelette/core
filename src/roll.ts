@@ -1,7 +1,5 @@
 import type { Roll } from "@dice-roller/rpg-dice-roller";
-import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
-
 import {
 	collectPools,
 	compareSignFormule,
@@ -47,6 +45,7 @@ import {
 	SYMBOL_DICE,
 } from "./interfaces";
 import { BULK_PREFIX, COMMENT_REGEX, SHARED_VARIABLE } from "./interfaces/constant";
+import { evaluate } from "./math";
 import { isNumber, splitDiceComment } from "./utils";
 import { bindStatVariables, inlineStatVariables, type StatVariables } from "./variables";
 

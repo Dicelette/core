@@ -1,4 +1,3 @@
-import { evaluate } from "mathjs";
 import { FormulaError } from "../errors";
 import {
 	DETECT_CRITICAL_ALL,
@@ -8,6 +7,7 @@ import {
 	REMOVER_PATTERN,
 	TEMPLATE_DOLLAR,
 } from "../interfaces/constant";
+import { evaluate } from "../math";
 import { roll } from "../roll";
 import { bindStatVariables, type StatVariables } from "../variables";
 import { findBestStatMatch } from "./similarity";
