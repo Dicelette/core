@@ -71,6 +71,8 @@ import {
 	varianceDependencies,
 	xorDependencies,
 } from "mathjs";
+import { MathError, type MathErrorReason } from "./errors";
+import { MATHJS_UNDEFINED_PATTERN } from "./interfaces/constant";
 
 /** Scalar functions only: user formulas can't build huge matrices nor change the shared instance. */
 const math = create({
@@ -176,7 +178,7 @@ math.import(
 		DISABLED_FUNCTIONS.map((name) => [
 			name,
 			() => {
-				throw new Error(`Function ${name} is disabled`);
+				throw new MathError(`Function ${name} is disabled`, "disabled_function", name);
 			},
 		])
 	),
@@ -190,9 +192,21 @@ export const MAX_EXPRESSION_LENGTH = 2000;
  * Function definitions are refused: recursion would let a short formula run forever. */
 export function evaluate(expression: string, scope: Record<string, unknown> = {}) {
 	if (expression.length > MAX_EXPRESSION_LENGTH)
-		throw new Error(`Expression longer than ${MAX_EXPRESSION_LENGTH} characters`);
+		throw new MathError(
+			`Expression longer than ${MAX_EXPRESSION_LENGTH} characters`,
+			"too_long",
+			MAX_EXPRESSION_LENGTH
+		);
 	const node = parse(expression);
 	if (node.filter((child) => child.type === "FunctionAssignmentNode").length)
-		throw new Error("Function definitions are disabled");
-	return node.compile().evaluate(scope);
+		throw new MathError("Function definitions are disabled", "function_definition");
+	try {
+		return node.compile().evaluate(scope);
+	} catch (error) {
+		if (!(error instanceof Error) || error instanceof MathError) throw error;
+		const undefinedName = MATHJS_UNDEFINED_PATTERN.exec(error.message);
+		if (!undefinedName) throw error;
+		const [, kind, name] = undefinedName;
+		throw new MathError(error.message, `undefined_${kind}` as MathErrorReason, name);
+	}
 }

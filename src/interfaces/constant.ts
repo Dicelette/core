@@ -45,6 +45,9 @@ export const DETECT_CRITICAL_ALL = /(\{\*?c[fs]:)((?:[<>=]|!=)+)(.+?)\}$/i;
 /** Variable standing for the main roll in shared segments (`&`). */
 export const SHARED_VARIABLE = "_shared";
 /** Library variable reference: `$key`. */
+/** mathjs message for an unknown function or variable. */
+export const MATHJS_UNDEFINED_PATTERN = /^Undefined (function|symbol) (.+)$/;
+
 export const VARIABLE_PATTERN = /(?<!\$)\$([a-zA-Z_][a-zA-Z0-9_]*)/g;
 /** The mantissa before a signed exponent (`1e` of `1e-3`). */
 export const EXPONENT_MANTISSA = /(?:^|[^\w.])[\d.]+e$/i;

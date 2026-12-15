@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { evaluate } from "../src/math";
+import { MathError } from "../src/errors";
+import { evaluate, MAX_EXPRESSION_LENGTH } from "../src/math";
 
 describe("restricted evaluate", () => {
 	it.each([
@@ -35,5 +36,23 @@ describe("restricted evaluate", () => {
 
 	it("refuses too long expressions", () => {
 		expect(() => evaluate("1+".repeat(1500).concat("1"))).toThrow();
+	});
+});
+
+describe("MathError", () => {
+	it.each([
+		["parse('1')", "disabled_function", "parse"],
+		["range(1, 3)", "undefined_function", "range"],
+		["x + 1", "undefined_symbol", "x"],
+		["f(x) = x; f(1)", "function_definition", undefined],
+		["1+".repeat(1500).concat("1"), "too_long", MAX_EXPRESSION_LENGTH],
+	])("types %s", (expression, reason, detail) => {
+		try {
+			evaluate(expression);
+			expect.unreachable();
+		} catch (error) {
+			expect(error).toBeInstanceOf(MathError);
+			expect(error).toMatchObject({ detail, reason });
+		}
 	});
 });
