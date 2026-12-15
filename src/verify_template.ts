@@ -1,5 +1,5 @@
-import { evaluate } from "mathjs";
 import { type Engine, Random } from "random-js";
+import { evaluate } from "./math";
 import "uniformize";
 
 import {

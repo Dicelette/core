@@ -1,7 +1,7 @@
-import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
 import { DEFAULT_ENGINE } from "../engine";
 import type { Compare, Resultat } from "../interfaces";
+import { evaluate } from "../math";
 import { replaceInFormula, roll } from "../roll";
 import { getCompare, isTrivialComparison } from "./compare";
 import { replaceText } from "./replace";

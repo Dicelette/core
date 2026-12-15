@@ -1,12 +1,10 @@
-import { evaluate } from "mathjs";
 import { MIN_THRESHOLD_MATCH } from "../interfaces";
+import { evaluate } from "../math";
 import { isNumber } from "../utils";
 import { findBestStatMatch } from "./similarity";
 
 export type FormulaHintResult =
-	| { kind: "resolved"; value: number }
-	| { kind: "error" }
-	| { kind: "not-formula" };
+	{ kind: "resolved"; value: number } | { kind: "error" } | { kind: "not-formula" };
 
 function toFiniteNumber(value: unknown): number | undefined {
 	if (typeof value === "number" && Number.isFinite(value)) return value;

@@ -1,6 +1,6 @@
-import { evaluate } from "mathjs";
 import { REMOVER_PATTERN } from "./interfaces";
 import { DICE_NOTATION } from "./interfaces/constant";
+import { evaluate } from "./math";
 
 export type FormulaValidationResult = { ok: true } | { ok: false; error: string };
 

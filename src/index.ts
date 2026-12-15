@@ -25,6 +25,7 @@ export * from "./interfaces";
 export * from "./interfaces/constant";
 export * from "./interfaces/toJsonSchema";
 export * from "./interfaces/zod";
+export { evaluate, MAX_EXPRESSION_LENGTH } from "./math";
 export * from "./regex";
 export * from "./roll";
 export * from "./similarities";

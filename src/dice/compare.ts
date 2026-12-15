@@ -1,4 +1,3 @@
-import { evaluate } from "mathjs";
 import type { Engine } from "random-js";
 import { DEFAULT_ENGINE } from "../engine";
 import {
@@ -12,6 +11,7 @@ import {
 	TARGET_SUCCESS,
 	TARGET_WITH_MODIFIER,
 } from "../interfaces/constant";
+import { evaluate } from "../math";
 import { roll } from "../roll";
 import { isNumber } from "../utils";
 
