@@ -74,3 +74,24 @@ export class NoStatisticsError extends Error {
 		this.name = "No_Statistics";
 	}
 }
+
+export type MathErrorReason =
+	| "disabled_function"
+	| "function_definition"
+	| "too_long"
+	| "undefined_function"
+	| "undefined_symbol";
+
+/** Refused or unresolved user formula; `detail` holds the function/symbol name or the max length. */
+export class MathError extends Error {
+	public readonly name: string;
+	public readonly reason: MathErrorReason;
+	public readonly detail?: string | number;
+
+	constructor(message: string, reason: MathErrorReason, detail?: string | number) {
+		super(message);
+		this.name = "Math_Error";
+		this.reason = reason;
+		this.detail = detail;
+	}
+}
