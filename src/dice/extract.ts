@@ -24,14 +24,14 @@ export function prepareDice(diceInput: string): PreparedDice {
 
 	dice = dice.replaceAll(REMOVER_PATTERN.CRITICAL_BLOCK, "").trimEnd();
 
-	const explodingSuccess = normalizeExplodingSuccess(dice);
-	if (explodingSuccess) dice = explodingSuccess.dice;
-
 	const sharedSeparatorIndex = dice.indexOf(";");
 	const hasSharedSeparator = sharedSeparatorIndex !== -1;
-	let diceDisplay =
-		explodingSuccess?.originalDice ??
-		(hasSharedSeparator ? dice.slice(0, sharedSeparatorIndex) : dice);
+	const mainDice = hasSharedSeparator ? dice.slice(0, sharedSeparatorIndex) : dice;
+
+	// Only the main roll: the other shared segments count their own successes.
+	const explodingSuccess = normalizeExplodingSuccess(mainDice);
+	let diceDisplay = explodingSuccess ? dice : mainDice;
+	if (explodingSuccess) dice = explodingSuccess.dice + dice.slice(mainDice.length);
 
 	const curlyBulkMatch = dice.match(/^\{(\d+#.*)\}$/);
 	const isCurlyBulk = !!curlyBulkMatch;
