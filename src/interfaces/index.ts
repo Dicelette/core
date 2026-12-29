@@ -38,6 +38,8 @@ export interface SharedSegment {
 	roll?: Roll<unknown, "sync" | "async">;
 	/** Comparison of a `✓`/`✕` segment, or of the main roll itself. */
 	compare?: ComparedValue;
+	/** Success counting of an exploding segment (`4d6!>>4`). */
+	explodingSuccess?: ExplodingSuccess;
 }
 
 export interface Compare {

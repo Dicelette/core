@@ -275,14 +275,6 @@ function sharedRolls(
 	isSharedCurly?: boolean,
 	sort?: SortOrder
 ): Resultat | undefined {
-	// Detect it if the caller didn't already provide it
-	if (!explodingSuccessMain)
-		explodingSuccessMain = normalizeExplodingSuccess(dice.split(";")[0] ?? dice);
-
-	if (explodingSuccessMain) {
-		// Normalize for internal processing; original is kept separately for display
-		dice = dice.replace(explodingSuccessMain.originalSegment, "!");
-	}
 	if (dice.split(";").some((segment) => BULK_PREFIX.test(segment)))
 		throw new DiceTypeError(
 			dice,
@@ -293,7 +285,7 @@ function sharedRolls(
 	const mainComment =
 		/\s+#(?<comment>.*)/.exec(dice)?.groups?.comment?.trimEnd() ?? undefined;
 	const split = dice.split(";");
-	const displayDice = diceDisplay ?? explodingSuccessMain?.originalDice ?? split[0];
+	const displayDice = diceDisplay ?? split[0];
 	let diceMain = fixParenthesis(split[0]);
 	// Comments must be captured and stripped before hidden-dice detection below,
 	// so parentheses inside a comment aren't mistaken for a hidden roll
@@ -356,6 +348,7 @@ function sharedRolls(
 			total: diceResult.total,
 			roll: diceResult.rolls?.[0],
 			compare: diceResult.compare,
+			explodingSuccess: explodingSuccessMain,
 		},
 	];
 	const mainRoll = segments[0].roll;
@@ -370,6 +363,13 @@ function sharedRolls(
 			.replaceAll(OPTIONAL_COMMENT, "")
 			.trim();
 		if (!element.length) continue;
+		const exploding = rollSharedExploding(element, engine);
+		if (exploding) {
+			results.push(`◈ ${comment}${exploding.text}`);
+			segments.push({ ...exploding.segment, comment });
+			total += exploding.segment.total;
+			continue;
+		}
 		const toRoll = element.replace(SYMBOL_DICE, `${diceResult.total}`);
 		const compareRegex = toRoll.match(SIGN_REGEX_SPACE);
 		if (compareRegex) {
@@ -527,6 +527,33 @@ function rollSharedFormula(
 	} catch {
 		return undefined;
 	}
+}
+
+/** Rolls an exploding-success shared segment (`4d6!>>4`): its total is its number of successes. */
+function rollSharedExploding(element: string, engine: Engine | null) {
+	const explodingSuccess = normalizeExplodingSuccess(element);
+	if (
+		!explodingSuccess ||
+		element.includes(SYMBOL_DICE) ||
+		SIGN_REGEX_SPACE.test(explodingSuccess.dice)
+	)
+		return undefined;
+	const sharedRoll = rollSharedFormula(explodingSuccess.dice, 0, "", engine);
+	if (!sharedRoll) return undefined;
+	const total = countExplodingSuccesses(
+		sharedRoll,
+		explodingSuccess.sign,
+		explodingSuccess.value
+	);
+	return {
+		text: presentExplodingSuccess(sharedRoll.present(), explodingSuccess, total),
+		segment: {
+			symbol: "◈",
+			total,
+			roll: sharedRoll,
+			explodingSuccess,
+		} satisfies Omit<SharedSegment, "comment">,
+	};
 }
 
 /** Rolls a compared shared segment (`&+1d6>=12`) once, from the same roll as its segment. */
