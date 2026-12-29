@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.0.5](https://github.com/Dicelette/core/compare/v2.0.4...v2.0.5) (2026-12-29)
+
+### Bug Fixes
+
+* **roll:** count exploding successes on every shared segment ([#16](https://github.com/Dicelette/core/issues/16)) ([63c137d](https://github.com/Dicelette/core/commit/63c137d18b63e8d1061624b506eb230dfafd6308))
+
 ## [2.0.4](https://github.com/Dicelette/core/compare/v2.0.3...v2.0.4) (2026-12-15)
 
 ## [2.0.3](https://github.com/Dicelette/core/compare/v2.0.2...v2.0.3) (2026-12-15)
