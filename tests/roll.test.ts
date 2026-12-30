@@ -246,12 +246,79 @@ describe("read from the roll tree", () => {
 			core.roll("6#1d20", undefined, false, core.SortOrder.Ascending)?.result
 		);
 		expect(asc).toHaveLength(6);
-		expect(asc).toEqual([...asc].sort((a, b) => b - a));
+		expect(asc).toEqual([...asc].sort((a, b) => a - b));
 		const desc = totals(
 			core.roll("6#1d20>=10", undefined, false, core.SortOrder.Descending)?.result
 		);
 		expect(desc).toHaveLength(6);
-		expect(desc).toEqual([...desc].sort((a, b) => a - b));
+		expect(desc).toEqual([...desc].sort((a, b) => b - a));
+	});
+
+	it("sorts shared segments after the main roll", () => {
+		const segments = (
+			sort?: core.SortOrder,
+			sortPool?: core.SortOrder,
+			dice = "1d20;&+5;&-5;&*2"
+		) => {
+			const [main, ...others] = core.roll(
+				dice,
+				undefined,
+				false,
+				sort,
+				undefined,
+				undefined,
+				sortPool
+			)!.segments!;
+			expect(main.symbol).toBe("※");
+			return others.map((s) => s.total ?? 0);
+		};
+		const asc = segments(core.SortOrder.Ascending);
+		expect(asc).toEqual([...asc].sort((a, b) => a - b));
+		const desc = segments(core.SortOrder.Descending);
+		expect(desc).toEqual([...desc].sort((a, b) => b - a));
+		// the pool order wins over the global one, and over the notation
+		const pool = segments(core.SortOrder.Ascending, core.SortOrder.Descending);
+		expect(pool).toEqual([...pool].sort((a, b) => b - a));
+		const overNotation = segments(
+			undefined,
+			core.SortOrder.Descending,
+			"1d20sa;&+5;&-5;&*2"
+		);
+		expect(overNotation).toEqual([...overNotation].sort((a, b) => b - a));
+		// without any option, the notation still orders the segments
+		const notation = segments(undefined, undefined, "1d20sa;&+5;&-5;&*2");
+		expect(notation).toEqual([...notation].sort((a, b) => a - b));
+	});
+
+	it("sorts the dice of every shared segment", () => {
+		const dice = "5d20;5d20;&+5d20;5d20>=2;5d20!>>7";
+		const result = core.roll(
+			dice,
+			undefined,
+			false,
+			core.SortOrder.Ascending,
+			undefined,
+			undefined,
+			core.SortOrder.None
+		)!;
+		expect(result.segments!.map((s) => s.index)).toEqual([0, 1, 2, 3, 4]);
+		const pools = [...result.result.matchAll(/\[([^\]]+)\]/g)]
+			.map((m) => m[1].split(", ").map((die) => Number.parseInt(die, 10)))
+			.filter((pool) => pool.length >= 5);
+		expect(pools).toHaveLength(5);
+		for (const pool of pools) expect(pool).toEqual([...pool].sort((a, b) => a - b));
+	});
+
+	it("keeps the notation position of sorted and hidden segments", () => {
+		const indexes = (dice: string, sortPool?: core.SortOrder) =>
+			core
+				.roll(dice, undefined, false, undefined, undefined, undefined, sortPool)!
+				.segments!.map((s) => s.index);
+		expect(indexes("1d20;&+5;&-5;&*0-50")).toEqual([0, 1, 2, 3]);
+		expect(indexes("1d20;&+5;&-5;&*0-50", core.SortOrder.Ascending)).toEqual([
+			0, 3, 2, 1,
+		]);
+		expect(indexes("(1d20);&+5;;&-5", core.SortOrder.Ascending)).toEqual([3, 1]);
 	});
 
 	it("counts exploding successes on the tree", () => {

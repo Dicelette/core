@@ -35,16 +35,18 @@ import {
 import { DEFAULT_ENGINE } from "./engine";
 import { DiceTypeError } from "./errors";
 import {
+	BULK_PREFIX,
+	COMMENT_REGEX,
 	type Compare,
 	type ComparedValue,
 	OPTIONAL_COMMENT,
 	type Resultat,
+	SHARED_VARIABLE,
 	type SharedSegment,
 	SIGN_REGEX_SPACE,
 	SortOrder,
 	SYMBOL_DICE,
 } from "./interfaces";
-import { BULK_PREFIX, COMMENT_REGEX, SHARED_VARIABLE } from "./interfaces/constant";
 import { evaluate } from "./math";
 import { isNumber, splitDiceComment } from "./utils";
 import { bindStatVariables, inlineStatVariables, type StatVariables } from "./variables";
@@ -57,9 +59,10 @@ export function roll(
 	pity?: boolean,
 	sort?: SortOrder,
 	comment?: string,
-	variables?: StatVariables
+	variables?: StatVariables,
+	sortPool?: SortOrder
 ): Resultat | undefined {
-	const result = rollDice(dice, engine, pity, sort, comment, variables);
+	const result = rollDice(dice, engine, pity, sort, comment, variables, sortPool);
 	if (result && variables) result.dice = inlineStatVariables(result.dice, variables);
 	return result;
 }
@@ -70,7 +73,8 @@ function rollDice(
 	pity?: boolean,
 	sort?: SortOrder,
 	comment?: string,
-	variables?: StatVariables
+	variables?: StatVariables,
+	sortPool?: SortOrder
 ): Resultat | undefined {
 	if (sort === SortOrder.None) sort = undefined;
 
@@ -85,7 +89,8 @@ function rollDice(
 			prepared.explodingSuccess,
 			prepared.diceDisplay,
 			prepared.isSharedCurly,
-			sort
+			sort,
+			sortPool
 		);
 	}
 
@@ -128,7 +133,8 @@ function rollDice(
 			prepared.diceDisplay,
 			engine,
 			sort,
-			variables
+			variables,
+			sortPool
 		);
 	}
 
@@ -273,7 +279,8 @@ function sharedRolls(
 	explodingSuccessMain?: ExplodingSuccess,
 	diceDisplay?: string,
 	isSharedCurly?: boolean,
-	sort?: SortOrder
+	sort?: SortOrder,
+	sortPool?: SortOrder
 ): Resultat | undefined {
 	if (dice.split(";").some((segment) => BULK_PREFIX.test(segment)))
 		throw new DiceTypeError(
@@ -304,8 +311,9 @@ function sharedRolls(
 	} else {
 		diceMain = diceMainWithoutComments;
 	}
-	// diceMain's sort order applies to the whole shared roll
-	const sortFromMain = getSortOrder(diceMain);
+	// Same precedence as bulk rolls: the `sort` option, then diceMain's own order
+	const sortShared = sort ?? getSortOrder(diceMain);
+	const sortSegments = sortPool ?? sortShared;
 	let diceResult = roll(diceMain, engine, pity, sort);
 	if (diceResult?.total === undefined) {
 		if (hidden) {
@@ -343,6 +351,7 @@ function sharedRolls(
 	results.push(`※ ${comments}${diceResult.result}`);
 	const segments: SharedSegment[] = [
 		{
+			index: 0,
 			symbol: "※",
 			comment: comments,
 			total: diceResult.total,
@@ -355,7 +364,8 @@ function sharedRolls(
 	const sharedLabel = `[${(mainRoll && resolvedNotation(mainRoll)) ?? diceResult.dice.replace(COMMENT_REGEX, "")}]`;
 	let total = diceResult.total;
 	diceResult.comment = mainComment;
-	for (let element of split.slice(1)) {
+	for (let index = 1; index < split.length; index++) {
+		let element = split[index];
 		const comment = formatComment(element);
 		element = element
 			.replaceAll(commentsRegex, "")
@@ -363,10 +373,10 @@ function sharedRolls(
 			.replaceAll(OPTIONAL_COMMENT, "")
 			.trim();
 		if (!element.length) continue;
-		const exploding = rollSharedExploding(element, engine);
+		const exploding = rollSharedExploding(element, engine, sort);
 		if (exploding) {
 			results.push(`◈ ${comment}${exploding.text}`);
-			segments.push({ ...exploding.segment, comment });
+			segments.push({ ...exploding.segment, index, comment });
 			total += exploding.segment.total;
 			continue;
 		}
@@ -391,11 +401,11 @@ function sharedRolls(
 					successCount = evaluated ? 1 : 0;
 				} catch (error) {
 					// Fall back to roll() if evaluate() fails
-					const evaluated = roll(toRoll, engine, pity) as Resultat | undefined;
+					const evaluated = roll(toRoll, engine, pity, sort) as Resultat | undefined;
 					successCount = (evaluated?.total ?? 0) ? 1 : 0;
 				}
 				results.push(`※ ${comment}${diceAll}: ${successCount}`);
-				segments.push({ symbol: "※", comment, total: successCount });
+				segments.push({ index, symbol: "※", comment, total: successCount });
 				total += successCount;
 				if (!aggregatedCompare && compareResult.compare)
 					aggregatedCompare = compareResult.compare;
@@ -409,11 +419,12 @@ function sharedRolls(
 					sharedLabel,
 					engine,
 					pity,
-					rollBounds
+					rollBounds,
+					sort
 				);
 				if (compared) {
 					results.push(compared.text);
-					segments.push({ ...compared.segment, comment });
+					segments.push({ ...compared.segment, index, comment });
 					if (!aggregatedCompare) aggregatedCompare = compared.segment.compare;
 					if (compared.trivial) hasTrivialComparison = true;
 					continue;
@@ -429,6 +440,7 @@ function sharedRolls(
 				);
 				results.push(compareResult.results);
 				segments.push({
+					index,
 					symbol: compareResult.results.startsWith("✓") ? "✓" : "✕",
 					comment,
 				});
@@ -448,21 +460,24 @@ function sharedRolls(
 				results.push(`◈ ${comment}${diceAll}: ${formule} = ${evaluated}`);
 				total += Number(evaluated);
 				segments.push({
+					index,
 					symbol: "◈",
 					comment,
 					total: Number(evaluated),
-					roll: rollSharedFormula(element, diceResult.total, sharedLabel, engine),
+					roll: rollSharedFormula(element, diceResult.total, sharedLabel, engine, sort),
 				});
 			} catch (error) {
 				const sharedRoll = rollSharedFormula(
 					element,
 					diceResult.total,
 					sharedLabel,
-					engine
+					engine,
+					sort
 				);
 				if (sharedRoll) {
 					results.push(`◈ ${comment}${sharedRoll.present()}`);
 					segments.push({
+						index,
 						symbol: "◈",
 						comment,
 						total: sharedRoll.total,
@@ -471,7 +486,7 @@ function sharedRolls(
 					total += sharedRoll.total;
 					continue;
 				}
-				const evaluated = roll(toRoll, engine, pity);
+				const evaluated = roll(toRoll, engine, pity, sort);
 				if (evaluated) {
 					results.push(
 						`◈ ${comment}${diceAll}: ${evaluated.result.split(":").slice(1).join(":")}`
@@ -479,7 +494,12 @@ function sharedRolls(
 					if (!aggregatedCompare && evaluated.compare)
 						aggregatedCompare = evaluated.compare;
 					if (evaluated.compare?.trivial) hasTrivialComparison = true;
-					segments.push({ symbol: "◈", comment, total: evaluated.total ?? 0 });
+					segments.push({
+						index,
+						symbol: "◈",
+						comment,
+						total: evaluated.total ?? 0,
+					});
 				} else throw new DiceTypeError(element, "roll", error);
 				total += evaluated.total ?? 0;
 			}
@@ -490,14 +510,22 @@ function sharedRolls(
 		results.shift();
 		segments.shift();
 	}
-	const sortedShared = sortByTotals(
-		results.map((text, i) => [text, segments[i]] as const),
-		segments.map((segment) => segment.total),
-		sortFromMain
-	);
+	// The main roll stays first: the other segments refer to it
+	const shared = results.map((text, i) => [text, segments[i]] as const);
+	const main = hidden ? [] : shared.splice(0, 1);
+	const sortedShared = [
+		...main,
+		...sortByTotals(
+			shared,
+			shared.map(([, segment]) => segment.total),
+			sortShared,
+			sortPool
+		),
+	];
+	const isSorted = sortSegments !== undefined && sortSegments !== SortOrder.None;
 	return {
 		dice: displayDice,
-		result: sortedShared.map(([text]) => text).join(sortFromMain ? "; " : ";"),
+		result: sortedShared.map(([text]) => text).join(isSorted ? "; " : ";"),
 		segments: sortedShared.map(([, segment]) => segment),
 		labels: { [SHARED_VARIABLE]: sharedLabel },
 		explodingSuccess: hidden ? undefined : explodingSuccessMain,
@@ -517,20 +545,26 @@ function rollSharedFormula(
 	element: string,
 	sharedTotal: number,
 	label: string,
-	engine: Engine | null
+	engine: Engine | null,
+	sort?: SortOrder
 ): Roll | undefined {
 	try {
-		return createRoller(engine, {
+		const roller = createRoller(engine, {
 			data: { [SHARED_VARIABLE]: sharedTotal },
 			labels: { [SHARED_VARIABLE]: label },
-		}).roll(element.replaceAll(SYMBOL_DICE, `$${SHARED_VARIABLE}`));
+		});
+		return rollSorted(
+			roller,
+			element.replaceAll(SYMBOL_DICE, `$${SHARED_VARIABLE}`),
+			sort
+		);
 	} catch {
 		return undefined;
 	}
 }
 
 /** Rolls an exploding-success shared segment (`4d6!>>4`): its total is its number of successes. */
-function rollSharedExploding(element: string, engine: Engine | null) {
+function rollSharedExploding(element: string, engine: Engine | null, sort?: SortOrder) {
 	const explodingSuccess = normalizeExplodingSuccess(element);
 	if (
 		!explodingSuccess ||
@@ -538,7 +572,7 @@ function rollSharedExploding(element: string, engine: Engine | null) {
 		SIGN_REGEX_SPACE.test(explodingSuccess.dice)
 	)
 		return undefined;
-	const sharedRoll = rollSharedFormula(explodingSuccess.dice, 0, "", engine);
+	const sharedRoll = rollSharedFormula(explodingSuccess.dice, 0, "", engine, sort);
 	if (!sharedRoll) return undefined;
 	const total = countExplodingSuccesses(
 		sharedRoll,
@@ -552,7 +586,7 @@ function rollSharedExploding(element: string, engine: Engine | null) {
 			total,
 			roll: sharedRoll,
 			explodingSuccess,
-		} satisfies Omit<SharedSegment, "comment">,
+		} satisfies Omit<SharedSegment, "comment" | "index">,
 	};
 }
 
@@ -565,14 +599,16 @@ function rollSharedComparison(
 	label: string,
 	engine: Engine | null,
 	pity?: boolean,
-	mainBounds?: SharedBounds
+	mainBounds?: SharedBounds,
+	sort?: SortOrder
 ) {
 	const { compare } = getCompare(toRoll, compareRegex, engine, pity);
 	let sharedRoll = rollSharedFormula(
 		element.replace(SIGN_REGEX_SPACE, ""),
 		sharedTotal,
 		label,
-		engine
+		engine,
+		sort
 	);
 	if (!compare || !sharedRoll) return undefined;
 	// Dice on the shared side (`&+1d2>=3`) are rerolled on failure, like a standard roll.
@@ -591,7 +627,7 @@ function rollSharedComparison(
 			total: sharedRoll.total,
 			roll: sharedRoll,
 			compare,
-		} satisfies Omit<SharedSegment, "comment">,
+		} satisfies Omit<SharedSegment, "comment" | "index">,
 	};
 }
 
