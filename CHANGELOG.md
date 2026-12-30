@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.1.0](https://github.com/Dicelette/core/compare/v2.0.5...v2.1.0) (2026-12-30)
+
+### Features
+
+* **roll:** sort pool only ([2dfcc7b](https://github.com/Dicelette/core/commit/2dfcc7b61961bc1479eb343b83d5a7e916c7aab8))
+
 ## [2.0.5](https://github.com/Dicelette/core/compare/v2.0.4...v2.0.5) (2026-12-29)
 
 ### Bug Fixes
