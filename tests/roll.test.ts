@@ -290,6 +290,25 @@ describe("read from the roll tree", () => {
 		expect(notation).toEqual([...notation].sort((a, b) => a - b));
 	});
 
+	it("sorts the dice of every shared segment", () => {
+		const dice = "5d20;5d20;&+5d20;5d20>=2;5d20!>>7";
+		const result = core.roll(
+			dice,
+			undefined,
+			false,
+			core.SortOrder.Ascending,
+			undefined,
+			undefined,
+			core.SortOrder.None
+		)!;
+		expect(result.segments!.map((s) => s.index)).toEqual([0, 1, 2, 3, 4]);
+		const pools = [...result.result.matchAll(/\[([^\]]+)\]/g)]
+			.map((m) => m[1].split(", ").map((die) => Number.parseInt(die, 10)))
+			.filter((pool) => pool.length >= 5);
+		expect(pools).toHaveLength(5);
+		for (const pool of pools) expect(pool).toEqual([...pool].sort((a, b) => a - b));
+	});
+
 	it("keeps the notation position of sorted and hidden segments", () => {
 		const indexes = (dice: string, sortPool?: core.SortOrder) =>
 			core
