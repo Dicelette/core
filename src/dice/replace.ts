@@ -1,20 +1,20 @@
-import { SortOrder, COMMENT_REGEX, SYMBOL_DICE } from "../interfaces";
+import { COMMENT_REGEX, SortOrder, SYMBOL_DICE } from "../interfaces";
 
 const PARENTHESIS_REGEX = /d\((\d+)\)/g;
 const BRACKET_COMMENT_REGEX = /\[(?<comments>.*?)\]/;
 const OPTIONAL_COMMENT_REGEX = /\s+(#|\/\/)(?<comment>.*)/;
 
-/** Reorders items by their roll totals, as the sort order shows them (ascending lists the highest first). */
+/** Reorders items by their roll totals. */
 export function sortByTotals<T>(
 	items: readonly T[],
 	totals: (number | undefined)[],
 	sortOrderGlobal?: SortOrder,
-	sortOrderPool?: SortOrder,
+	sortOrderPool?: SortOrder
 ): T[] {
 	const sortOrder = sortOrderPool ?? sortOrderGlobal;
 	if (!sortOrder || sortOrder === SortOrder.None) return [...items];
 	const indices = items.map((_, i) => i);
-	const sign = sortOrder === SortOrder.Ascending ? -1 : 1;
+	const sign = sortOrder === SortOrder.Ascending ? 1 : -1;
 	indices.sort((a, b) => sign * ((totals[a] ?? 0) - (totals[b] ?? 0)));
 	return indices.map((i) => items[i]);
 }

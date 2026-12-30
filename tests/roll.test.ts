@@ -246,12 +246,12 @@ describe("read from the roll tree", () => {
 			core.roll("6#1d20", undefined, false, core.SortOrder.Ascending)?.result
 		);
 		expect(asc).toHaveLength(6);
-		expect(asc).toEqual([...asc].sort((a, b) => b - a));
+		expect(asc).toEqual([...asc].sort((a, b) => a - b));
 		const desc = totals(
 			core.roll("6#1d20>=10", undefined, false, core.SortOrder.Descending)?.result
 		);
 		expect(desc).toHaveLength(6);
-		expect(desc).toEqual([...desc].sort((a, b) => a - b));
+		expect(desc).toEqual([...desc].sort((a, b) => b - a));
 	});
 
 	it("sorts shared segments after the main roll", () => {
@@ -273,21 +273,21 @@ describe("read from the roll tree", () => {
 			return others.map((s) => s.total ?? 0);
 		};
 		const asc = segments(core.SortOrder.Ascending);
-		expect(asc).toEqual([...asc].sort((a, b) => b - a));
+		expect(asc).toEqual([...asc].sort((a, b) => a - b));
 		const desc = segments(core.SortOrder.Descending);
-		expect(desc).toEqual([...desc].sort((a, b) => a - b));
+		expect(desc).toEqual([...desc].sort((a, b) => b - a));
 		// the pool order wins over the global one, and over the notation
 		const pool = segments(core.SortOrder.Ascending, core.SortOrder.Descending);
-		expect(pool).toEqual([...pool].sort((a, b) => a - b));
+		expect(pool).toEqual([...pool].sort((a, b) => b - a));
 		const overNotation = segments(
 			undefined,
 			core.SortOrder.Descending,
 			"1d20sa;&+5;&-5;&*2"
 		);
-		expect(overNotation).toEqual([...overNotation].sort((a, b) => a - b));
+		expect(overNotation).toEqual([...overNotation].sort((a, b) => b - a));
 		// without any option, the notation still orders the segments
 		const notation = segments(undefined, undefined, "1d20sa;&+5;&-5;&*2");
-		expect(notation).toEqual([...notation].sort((a, b) => b - a));
+		expect(notation).toEqual([...notation].sort((a, b) => a - b));
 	});
 
 	it("keeps the notation position of sorted and hidden segments", () => {
@@ -296,10 +296,10 @@ describe("read from the roll tree", () => {
 				.roll(dice, undefined, false, undefined, undefined, undefined, sortPool)!
 				.segments!.map((s) => s.index);
 		expect(indexes("1d20;&+5;&-5;&*0-50")).toEqual([0, 1, 2, 3]);
-		expect(indexes("1d20;&+5;&-5;&*0-50", core.SortOrder.Descending)).toEqual([
+		expect(indexes("1d20;&+5;&-5;&*0-50", core.SortOrder.Ascending)).toEqual([
 			0, 3, 2, 1,
 		]);
-		expect(indexes("(1d20);&+5;;&-5", core.SortOrder.Descending)).toEqual([3, 1]);
+		expect(indexes("(1d20);&+5;;&-5", core.SortOrder.Ascending)).toEqual([3, 1]);
 	});
 
 	it("counts exploding successes on the tree", () => {

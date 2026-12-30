@@ -224,7 +224,7 @@ describe("fourth review", () => {
 	};
 
 	it("sorts the structured bulk rolls with their text", () => {
-		const result = core.roll("2#1d6", scripted(1, 6), false, core.SortOrder.Ascending);
+		const result = core.roll("2#1d6", scripted(1, 6), false, core.SortOrder.Descending);
 		expect(result?.result.startsWith("1d6: [6]")).toBe(true);
 		expect(result?.rolls?.map((rolled) => rolled.total)).toEqual([6, 1]);
 	});
