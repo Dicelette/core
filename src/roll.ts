@@ -43,8 +43,8 @@ import {
 	SIGN_REGEX_SPACE,
 	SortOrder,
 	SYMBOL_DICE,
+	BULK_PREFIX, COMMENT_REGEX, SHARED_VARIABLE
 } from "./interfaces";
-import { BULK_PREFIX, COMMENT_REGEX, SHARED_VARIABLE } from "./interfaces/constant";
 import { evaluate } from "./math";
 import { isNumber, splitDiceComment } from "./utils";
 import { bindStatVariables, inlineStatVariables, type StatVariables } from "./variables";
@@ -57,9 +57,10 @@ export function roll(
 	pity?: boolean,
 	sort?: SortOrder,
 	comment?: string,
-	variables?: StatVariables
+	variables?: StatVariables,
+	sortPool?: SortOrder
 ): Resultat | undefined {
-	const result = rollDice(dice, engine, pity, sort, comment, variables);
+	const result = rollDice(dice, engine, pity, sort, comment, variables, sortPool);
 	if (result && variables) result.dice = inlineStatVariables(result.dice, variables);
 	return result;
 }
@@ -70,7 +71,8 @@ function rollDice(
 	pity?: boolean,
 	sort?: SortOrder,
 	comment?: string,
-	variables?: StatVariables
+	variables?: StatVariables,
+	sortPool?: SortOrder,
 ): Resultat | undefined {
 	if (sort === SortOrder.None) sort = undefined;
 
@@ -85,7 +87,8 @@ function rollDice(
 			prepared.explodingSuccess,
 			prepared.diceDisplay,
 			prepared.isSharedCurly,
-			sort
+			sort,
+			sortPool
 		);
 	}
 
@@ -128,7 +131,8 @@ function rollDice(
 			prepared.diceDisplay,
 			engine,
 			sort,
-			variables
+			variables,
+			sortPool
 		);
 	}
 
@@ -273,7 +277,8 @@ function sharedRolls(
 	explodingSuccessMain?: ExplodingSuccess,
 	diceDisplay?: string,
 	isSharedCurly?: boolean,
-	sort?: SortOrder
+	sort?: SortOrder,
+	sortPool?: SortOrder
 ): Resultat | undefined {
 	if (dice.split(";").some((segment) => BULK_PREFIX.test(segment)))
 		throw new DiceTypeError(
@@ -304,8 +309,9 @@ function sharedRolls(
 	} else {
 		diceMain = diceMainWithoutComments;
 	}
-	// diceMain's sort order applies to the whole shared roll
-	const sortFromMain = getSortOrder(diceMain);
+	// Same precedence as bulk rolls: the `sort` option, then diceMain's own order
+	const sortShared = sort ?? getSortOrder(diceMain);
+	const sortSegments = sortPool ?? sortShared;
 	let diceResult = roll(diceMain, engine, pity, sort);
 	if (diceResult?.total === undefined) {
 		if (hidden) {
@@ -493,11 +499,13 @@ function sharedRolls(
 	const sortedShared = sortByTotals(
 		results.map((text, i) => [text, segments[i]] as const),
 		segments.map((segment) => segment.total),
-		sortFromMain
+		sortShared,
+		sortPool
 	);
+	const isSorted = sortSegments !== undefined && sortSegments !== SortOrder.None;
 	return {
 		dice: displayDice,
-		result: sortedShared.map(([text]) => text).join(sortFromMain ? "; " : ";"),
+		result: sortedShared.map(([text]) => text).join(isSorted ? "; " : ";"),
 		segments: sortedShared.map(([, segment]) => segment),
 		labels: { [SHARED_VARIABLE]: sharedLabel },
 		explodingSuccess: hidden ? undefined : explodingSuccessMain,

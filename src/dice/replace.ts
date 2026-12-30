@@ -1,5 +1,4 @@
-import { SortOrder } from "../interfaces";
-import { COMMENT_REGEX, SYMBOL_DICE } from "../interfaces/constant";
+import { SortOrder, COMMENT_REGEX, SYMBOL_DICE } from "../interfaces";
 
 const PARENTHESIS_REGEX = /d\((\d+)\)/g;
 const BRACKET_COMMENT_REGEX = /\[(?<comments>.*?)\]/;
@@ -9,8 +8,10 @@ const OPTIONAL_COMMENT_REGEX = /\s+(#|\/\/)(?<comment>.*)/;
 export function sortByTotals<T>(
 	items: readonly T[],
 	totals: (number | undefined)[],
-	sortOrder?: SortOrder
+	sortOrderGlobal?: SortOrder,
+	sortOrderPool?: SortOrder,
 ): T[] {
+	const sortOrder = sortOrderPool ?? sortOrderGlobal;
 	if (!sortOrder || sortOrder === SortOrder.None) return [...items];
 	const indices = items.map((_, i) => i);
 	const sign = sortOrder === SortOrder.Ascending ? -1 : 1;

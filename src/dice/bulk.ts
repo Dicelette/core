@@ -25,7 +25,8 @@ export function handleBulkRolls(
 	diceDisplay: string,
 	engine: Engine | null,
 	sort?: SortOrder,
-	variables?: StatVariables
+	variables?: StatVariables,
+	sortPool?: SortOrder,
 ): Resultat {
 	const bulkProcessContent = isCurlyBulk ? bulkContent : dice;
 	const hash = bulkProcessContent.indexOf("#");
@@ -84,7 +85,8 @@ export function handleBulkRolls(
 			compare,
 			engine,
 			sort,
-			variables
+			variables,
+			sortPool
 		);
 	}
 
@@ -102,7 +104,8 @@ export function handleBulkRolls(
 	const rolls = sortByTotals(
 		roller.history.rolls,
 		roller.history.rolls.map((rolled) => rolled.total),
-		sort
+		sort,
+		sortPool
 	);
 
 	return {
@@ -130,7 +133,8 @@ function handleBulkRollsWithComparison(
 	compare: ComparedValue | undefined,
 	engine: Engine | null,
 	sort: SortOrder | undefined,
-	variables?: StatVariables
+	variables?: StatVariables,
+	sortPool?: SortOrder
 ): Resultat {
 	const results: string[] = [];
 	const totals: number[] = [];
@@ -210,7 +214,8 @@ function handleBulkRollsWithComparison(
 	const sorted = sortByTotals(
 		results.map((text, i) => ({ text, roll: roller.history.rolls[i] })),
 		totals,
-		sort
+		sort,
+		sortPool
 	);
 
 	return {
