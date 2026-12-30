@@ -273,6 +273,18 @@ describe("read from the roll tree", () => {
 		expect(notation).toEqual([...notation].sort((a, b) => b - a));
 	});
 
+	it("keeps the notation position of sorted and hidden segments", () => {
+		const indexes = (dice: string, sortPool?: core.SortOrder) =>
+			core
+				.roll(dice, undefined, false, undefined, undefined, undefined, sortPool)!
+				.segments!.map((s) => s.index);
+		expect(indexes("1d20;&+5;&-5;&*0-50")).toEqual([0, 1, 2, 3]);
+		expect(indexes("1d20;&+5;&-5;&*0-50", core.SortOrder.Descending)).toEqual([
+			3, 2, 0, 1,
+		]);
+		expect(indexes("(1d20);&+5;;&-5", core.SortOrder.Descending)).toEqual([3, 1]);
+	});
+
 	it("counts exploding successes on the tree", () => {
 		const result = core.roll("3#4d10!>>8");
 		const perRoll = [...(result?.result ?? "").matchAll(/= (\d+)/g)].map((m) =>

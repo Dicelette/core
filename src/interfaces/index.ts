@@ -28,6 +28,8 @@ export interface Resultat {
 }
 
 export interface SharedSegment {
+	/** Position in the `;` notation: sorting reorders the segments, hidden ones are dropped. */
+	index: number;
 	/** `※` main roll, `◈` formula, `✓`/`✕` compared segment. */
 	symbol: "※" | "◈" | "✓" | "✕";
 	/** Formatted comment (`__comment__ — `), empty when none. */

@@ -349,6 +349,7 @@ function sharedRolls(
 	results.push(`※ ${comments}${diceResult.result}`);
 	const segments: SharedSegment[] = [
 		{
+			index: 0,
 			symbol: "※",
 			comment: comments,
 			total: diceResult.total,
@@ -361,7 +362,8 @@ function sharedRolls(
 	const sharedLabel = `[${(mainRoll && resolvedNotation(mainRoll)) ?? diceResult.dice.replace(COMMENT_REGEX, "")}]`;
 	let total = diceResult.total;
 	diceResult.comment = mainComment;
-	for (let element of split.slice(1)) {
+	for (let index = 1; index < split.length; index++) {
+		let element = split[index];
 		const comment = formatComment(element);
 		element = element
 			.replaceAll(commentsRegex, "")
@@ -372,7 +374,7 @@ function sharedRolls(
 		const exploding = rollSharedExploding(element, engine);
 		if (exploding) {
 			results.push(`◈ ${comment}${exploding.text}`);
-			segments.push({ ...exploding.segment, comment });
+			segments.push({ ...exploding.segment, index, comment });
 			total += exploding.segment.total;
 			continue;
 		}
@@ -401,7 +403,7 @@ function sharedRolls(
 					successCount = (evaluated?.total ?? 0) ? 1 : 0;
 				}
 				results.push(`※ ${comment}${diceAll}: ${successCount}`);
-				segments.push({ symbol: "※", comment, total: successCount });
+				segments.push({ index, symbol: "※", comment, total: successCount });
 				total += successCount;
 				if (!aggregatedCompare && compareResult.compare)
 					aggregatedCompare = compareResult.compare;
@@ -419,7 +421,7 @@ function sharedRolls(
 				);
 				if (compared) {
 					results.push(compared.text);
-					segments.push({ ...compared.segment, comment });
+					segments.push({ ...compared.segment, index, comment });
 					if (!aggregatedCompare) aggregatedCompare = compared.segment.compare;
 					if (compared.trivial) hasTrivialComparison = true;
 					continue;
@@ -435,6 +437,7 @@ function sharedRolls(
 				);
 				results.push(compareResult.results);
 				segments.push({
+					index,
 					symbol: compareResult.results.startsWith("✓") ? "✓" : "✕",
 					comment,
 				});
@@ -454,6 +457,7 @@ function sharedRolls(
 				results.push(`◈ ${comment}${diceAll}: ${formule} = ${evaluated}`);
 				total += Number(evaluated);
 				segments.push({
+					index,
 					symbol: "◈",
 					comment,
 					total: Number(evaluated),
@@ -469,6 +473,7 @@ function sharedRolls(
 				if (sharedRoll) {
 					results.push(`◈ ${comment}${sharedRoll.present()}`);
 					segments.push({
+						index,
 						symbol: "◈",
 						comment,
 						total: sharedRoll.total,
@@ -485,7 +490,12 @@ function sharedRolls(
 					if (!aggregatedCompare && evaluated.compare)
 						aggregatedCompare = evaluated.compare;
 					if (evaluated.compare?.trivial) hasTrivialComparison = true;
-					segments.push({ symbol: "◈", comment, total: evaluated.total ?? 0 });
+					segments.push({
+						index,
+						symbol: "◈",
+						comment,
+						total: evaluated.total ?? 0,
+					});
 				} else throw new DiceTypeError(element, "roll", error);
 				total += evaluated.total ?? 0;
 			}
@@ -560,7 +570,7 @@ function rollSharedExploding(element: string, engine: Engine | null) {
 			total,
 			roll: sharedRoll,
 			explodingSuccess,
-		} satisfies Omit<SharedSegment, "comment">,
+		} satisfies Omit<SharedSegment, "comment" | "index">,
 	};
 }
 
@@ -599,7 +609,7 @@ function rollSharedComparison(
 			total: sharedRoll.total,
 			roll: sharedRoll,
 			compare,
-		} satisfies Omit<SharedSegment, "comment">,
+		} satisfies Omit<SharedSegment, "comment" | "index">,
 	};
 }
 
