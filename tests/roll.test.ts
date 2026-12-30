@@ -254,11 +254,24 @@ describe("read from the roll tree", () => {
 		expect(desc).toEqual([...desc].sort((a, b) => a - b));
 	});
 
-	it("sorts shared segments like bulk rolls", () => {
-		const segments = (sort?: core.SortOrder, sortPool?: core.SortOrder, dice = "1d20;&+5;&-5;&*2") =>
-			core.roll(dice, undefined, false, sort, undefined, undefined, sortPool)!.segments!.map(
-				(s) => s.total ?? 0
-			);
+	it("sorts shared segments after the main roll", () => {
+		const segments = (
+			sort?: core.SortOrder,
+			sortPool?: core.SortOrder,
+			dice = "1d20;&+5;&-5;&*2"
+		) => {
+			const [main, ...others] = core.roll(
+				dice,
+				undefined,
+				false,
+				sort,
+				undefined,
+				undefined,
+				sortPool
+			)!.segments!;
+			expect(main.symbol).toBe("※");
+			return others.map((s) => s.total ?? 0);
+		};
 		const asc = segments(core.SortOrder.Ascending);
 		expect(asc).toEqual([...asc].sort((a, b) => b - a));
 		const desc = segments(core.SortOrder.Descending);
@@ -266,7 +279,11 @@ describe("read from the roll tree", () => {
 		// the pool order wins over the global one, and over the notation
 		const pool = segments(core.SortOrder.Ascending, core.SortOrder.Descending);
 		expect(pool).toEqual([...pool].sort((a, b) => a - b));
-		const overNotation = segments(undefined, core.SortOrder.Descending, "1d20sa;&+5;&-5;&*2");
+		const overNotation = segments(
+			undefined,
+			core.SortOrder.Descending,
+			"1d20sa;&+5;&-5;&*2"
+		);
 		expect(overNotation).toEqual([...overNotation].sort((a, b) => a - b));
 		// without any option, the notation still orders the segments
 		const notation = segments(undefined, undefined, "1d20sa;&+5;&-5;&*2");
@@ -280,7 +297,7 @@ describe("read from the roll tree", () => {
 				.segments!.map((s) => s.index);
 		expect(indexes("1d20;&+5;&-5;&*0-50")).toEqual([0, 1, 2, 3]);
 		expect(indexes("1d20;&+5;&-5;&*0-50", core.SortOrder.Descending)).toEqual([
-			3, 2, 0, 1,
+			0, 3, 2, 1,
 		]);
 		expect(indexes("(1d20);&+5;;&-5", core.SortOrder.Descending)).toEqual([3, 1]);
 	});

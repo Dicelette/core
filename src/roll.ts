@@ -35,15 +35,17 @@ import {
 import { DEFAULT_ENGINE } from "./engine";
 import { DiceTypeError } from "./errors";
 import {
+	BULK_PREFIX,
+	COMMENT_REGEX,
 	type Compare,
 	type ComparedValue,
 	OPTIONAL_COMMENT,
 	type Resultat,
+	SHARED_VARIABLE,
 	type SharedSegment,
 	SIGN_REGEX_SPACE,
 	SortOrder,
 	SYMBOL_DICE,
-	BULK_PREFIX, COMMENT_REGEX, SHARED_VARIABLE
 } from "./interfaces";
 import { evaluate } from "./math";
 import { isNumber, splitDiceComment } from "./utils";
@@ -72,7 +74,7 @@ function rollDice(
 	sort?: SortOrder,
 	comment?: string,
 	variables?: StatVariables,
-	sortPool?: SortOrder,
+	sortPool?: SortOrder
 ): Resultat | undefined {
 	if (sort === SortOrder.None) sort = undefined;
 
@@ -506,12 +508,18 @@ function sharedRolls(
 		results.shift();
 		segments.shift();
 	}
-	const sortedShared = sortByTotals(
-		results.map((text, i) => [text, segments[i]] as const),
-		segments.map((segment) => segment.total),
-		sortShared,
-		sortPool
-	);
+	// The main roll stays first: the other segments refer to it
+	const shared = results.map((text, i) => [text, segments[i]] as const);
+	const main = hidden ? [] : shared.splice(0, 1);
+	const sortedShared = [
+		...main,
+		...sortByTotals(
+			shared,
+			shared.map(([, segment]) => segment.total),
+			sortShared,
+			sortPool
+		),
+	];
 	const isSorted = sortSegments !== undefined && sortSegments !== SortOrder.None;
 	return {
 		dice: displayDice,
